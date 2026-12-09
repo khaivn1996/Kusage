@@ -1,0 +1,143 @@
+<Window x:Class="KhaiUSAGE.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:KhaiUSAGE.App.Shell"
+        Title="KhaiUSAGE Settings"
+        Width="480"
+        SizeToContent="Height"
+        ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="True"
+        UseLayoutRounding="True"
+        Background="{DynamicResource PopupBackgroundBrush}"
+        Foreground="{DynamicResource PopupForegroundBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontSize="13">
+    <Window.Resources>
+        <Style x:Key="SectionHeader" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,18,0,8" />
+        </Style>
+        <Style x:Key="SecondaryText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style x:Key="WarningText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,6,0,0" />
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource PopupForegroundBrush}" />
+            <Setter Property="Margin" Value="0,0,20,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource PopupForegroundBrush}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PopupForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource PopupForegroundBrush}" />
+            <Setter Property="Padding" Value="4,2" />
+        </Style>
+        <!-- Own template so hover/pressed colors follow the Light/Dark dictionaries instead of the system blue. -->
+        <Style TargetType="Button">
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource PopupForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" CornerRadius="4" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource BarTrackBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource PopupBorderBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource LinkBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+        <StackPanel Margin="20,8,20,20">
+            <TextBlock x:Name="BuildWarningText" Style="{StaticResource WarningText}" Visibility="Collapsed"
+                       Text="{x:Static shell:SettingsPresenter.BuildFolderWarning}" />
+            <TextBlock x:Name="SaveErrorText" Style="{StaticResource WarningText}" Visibility="Collapsed"
+                       Text="Couldn't save settings. Changes apply until KhaiUSAGE exits." />
+            <TextBlock x:Name="UnexpectedErrorText" Style="{StaticResource WarningText}" Visibility="Collapsed" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Theme" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="ThemeSystem" GroupName="Theme" Content="System" Checked="OnThemeChecked" />
+                <RadioButton x:Name="ThemeLight" GroupName="Theme" Content="Light" Checked="OnThemeChecked" />
+                <RadioButton x:Name="ThemeDark" GroupName="Theme" Content="Dark" Checked="OnThemeChecked" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Display" />
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="DisplayUsed" GroupName="Display" Content="Used" Checked="OnDisplayChecked" />
+                <RadioButton x:Name="DisplayRemaining" GroupName="Display" Content="Remaining" Checked="OnDisplayChecked" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Notifications" />
+            <CheckBox x:Name="NotificationsCheck" Content="Notify when usage reaches a threshold" Click="OnNotificationsClick" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="{x:Static shell:SettingsPresenter.ThresholdsLabel}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox x:Name="ThresholdsBox" Width="160" TextChanged="OnThresholdsChanged"
+                         LostKeyboardFocus="OnThresholdsLostFocus" KeyDown="OnThresholdsKeyDown" />
+            </StackPanel>
+            <TextBlock x:Name="ThresholdsHintText" Style="{StaticResource WarningText}" Visibility="Collapsed"
+                       Text="{x:Static shell:SettingsPresenter.ThresholdsHint}" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Startup" />
+            <CheckBox x:Name="StartWithWindowsCheck" Content="Start with Windows" Click="OnStartWithWindowsClick" />
+            <TextBlock x:Name="AutoStartNoteText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" />
+            <TextBlock x:Name="AutoStartErrorText" Style="{StaticResource WarningText}" Visibility="Collapsed" />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Claude Code" />
+            <TextBlock x:Name="IntegrationStatusText" TextWrapping="Wrap" />
+            <TextBlock x:Name="ClaudeSettingsPathText" Style="{StaticResource SecondaryText}" Margin="0,2,0,0" />
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button x:Name="ConnectButton" Content="Connect" Click="OnConnectClick" />
+                <Button x:Name="DisconnectButton" Content="Disconnect" Click="OnDisconnectClick" />
+            </StackPanel>
+            <TextBlock x:Name="IntegrationNoteText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" />
+            <TextBlock x:Name="IntegrationResultText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" Margin="0,8,0,0" />
+            <TextBlock x:Name="InstallPathWarningText" Style="{StaticResource WarningText}" Visibility="Collapsed" />
+            <TextBlock x:Name="PolicyWarningText" Style="{StaticResource WarningText}" Visibility="Collapsed" />
+            <TextBlock Style="{StaticResource SecondaryText}" Text="A project's own .claude/settings.json statusLine overrides this." />
+
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Data" />
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="ResetDataButton" Content="Reset data" Click="OnResetDataClick" />
+                <TextBlock Text="Switched Claude account? Use Reset data." VerticalAlignment="Center"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
+            <TextBlock x:Name="ResetResultText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" Margin="0,8,0,0" />
+        </StackPanel>
+    </ScrollViewer>
+</Window>

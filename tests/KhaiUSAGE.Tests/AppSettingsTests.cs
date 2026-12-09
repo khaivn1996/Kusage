@@ -1,0 +1,118 @@
+using System.IO;
+using KhaiUSAGE.App.Services;
+using Xunit;
+
+namespace KhaiUSAGE.Tests;
+
+public class AppSettingsTests
+{
+    private static readonly int[] DefaultThresholds = [80, 95, 100];
+
+    [Fact]
+    public void MissingFile_ReturnsDefaults()
+    {
+        using var dir = new TempDir();
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(ThemePreference.System, s.Theme);
+        Assert.Equal(DisplayMode.Used, s.Display);
+        Assert.True(s.NotificationsEnabled);
+        Assert.Equal(DefaultThresholds, s.Thresholds);
+    }
+
+    [Fact]
+    public void CorruptFile_ReturnsDefaults()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), "{ not json");
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(ThemePreference.System, s.Theme);
+        Assert.Equal(DefaultThresholds, s.Thresholds);
+    }
+
+    [Fact]
+    public void SaveLoad_RoundTrips()
+    {
+        using var dir = new TempDir();
+        var store = new AppSettingsStore(Path.Combine(dir.Path, "sub"));
+        store.Save(new AppSettings { Theme = ThemePreference.Dark, Display = DisplayMode.Remaining, NotificationsEnabled = false, Thresholds = [90, 70] });
+        var s = store.Load();
+        Assert.Equal(ThemePreference.Dark, s.Theme);
+        Assert.Equal(DisplayMode.Remaining, s.Display);
+        Assert.False(s.NotificationsEnabled);
+        Assert.Equal(new[] { 70, 90 }, s.Thresholds);
+        Assert.Contains("\"dark\"", File.ReadAllText(store.FilePath), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SaveTwice_Overwrites()
+    {
+        using var dir = new TempDir();
+        var store = new AppSettingsStore(dir.Path);
+        store.Save(new AppSettings { Theme = ThemePreference.Dark });
+        store.Save(new AppSettings { Theme = ThemePreference.Light });
+        Assert.Equal(ThemePreference.Light, store.Load().Theme);
+    }
+
+    [Theory]
+    [InlineData("[0, 150]")]
+    [InlineData("[]")]
+    [InlineData("[80, 101]")]
+    public void InvalidThresholdsInFile_FallBackToDefault(string json)
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"),
+            "{\"schemaVersion\":1,\"theme\":\"dark\",\"display\":\"remaining\",\"notificationsEnabled\":false,\"thresholds\":" + json + "}");
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(DefaultThresholds, s.Thresholds);
+        Assert.Equal(ThemePreference.Dark, s.Theme);
+        Assert.Equal(DisplayMode.Remaining, s.Display);
+        Assert.False(s.NotificationsEnabled);
+    }
+
+    [Theory]
+    [InlineData("{\"schemaVersion\":2,\"theme\":\"dark\",\"thresholds\":[70]}")]
+    [InlineData("{\"schemaVersion\":1,\"theme\":\"purple\",\"thresholds\":[70]}")]
+    public void UnknownEnumOrSchema_FallsBackToAllDefaults(string json)
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), json);
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(ThemePreference.System, s.Theme);
+        Assert.Equal(DefaultThresholds, s.Thresholds);
+    }
+
+    [Fact]
+    public void ThresholdsInFile_AreNormalized()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), "{\"schemaVersion\":1,\"thresholds\":[95,80,80]}");
+        Assert.Equal(new[] { 80, 95 }, new AppSettingsStore(dir.Path).Load().Thresholds);
+    }
+
+    [Theory]
+    [InlineData("80, 95, 100", new[] { 80, 95, 100 })]
+    [InlineData("95,80", new[] { 80, 95 })]
+    [InlineData("80,80", new[] { 80 })]
+    [InlineData("  80  95 ,100 ", new[] { 80, 95, 100 })]
+    public void TryParse_Valid(string text, int[] expected)
+    {
+        Assert.True(Thresholds.TryParse(text, out var values));
+        Assert.Equal(expected, values);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("101")]
+    [InlineData("80, x")]
+    public void TryParse_Invalid(string text)
+    {
+        Assert.False(Thresholds.TryParse(text, out var values));
+        Assert.Empty(values);
+    }
+
+    [Fact]
+    public void Format_JoinsWithCommaSpace() =>
+        Assert.Equal("80, 95, 100", Thresholds.Format([80, 95, 100]));
+}

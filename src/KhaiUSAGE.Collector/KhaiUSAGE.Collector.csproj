@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="KhaiUSAGE.Tests" />
+    <!-- The tray app shares SnapshotMerger.SameWindowTolerance for alert de-duplication. -->
+    <InternalsVisibleTo Include="KhaiUSAGE" />
     <!-- The Collector must never use the network: drop the SDK's implicit System.Net.Http using. -->
     <Using Remove="System.Net.Http" />
   </ItemGroup>

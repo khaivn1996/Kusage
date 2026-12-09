@@ -9,10 +9,10 @@ namespace KhaiUSAGE.Collector;
 /// When the Collector received this value from Claude Code. This is NOT the time the
 /// provider computed it: StatusLine repeats the value of the last API response.
 /// </param>
-internal sealed record QuotaWindow(double UsedPercentage, DateTimeOffset ResetsAtUtc, DateTimeOffset ReceivedAtUtc);
+public sealed record QuotaWindow(double UsedPercentage, DateTimeOffset ResetsAtUtc, DateTimeOffset ReceivedAtUtc);
 
 /// <summary>The local snapshot file (usage.json). Holds allowlisted quota fields only.</summary>
-internal sealed record UsageSnapshot
+public sealed record UsageSnapshot
 {
     public const int CurrentSchemaVersion = 1;
     public const string StatusLineSource = "claude-code-statusline";

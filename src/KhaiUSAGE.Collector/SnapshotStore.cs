@@ -5,24 +5,26 @@ using System.Text.Json;
 namespace KhaiUSAGE.Collector;
 
 /// <summary>
-/// Reads and atomically writes usage.json. Writes go to a temp file in the same directory,
-/// are flushed to disk, then moved over the target, so a crash or power loss never leaves a
-/// half-written usage.json. A per-directory named mutex serialises concurrent Collectors.
+/// Reads and atomically writes usage.json. Writes go through <see cref="AtomicFile"/>: a temp file in the
+/// same directory, flushed to disk, then replaced over the target (File.Replace), so a crash or power loss
+/// never leaves a half-written usage.json. A per-directory named mutex serialises concurrent Collectors.
 /// </summary>
-internal sealed class SnapshotStore(string directory)
+public sealed class SnapshotStore(string directory)
 {
     public const string FileName = "usage.json";
-    private const string TempPrefix = "usage.json.";
-    private const string TempSuffix = ".tmp";
 
     public string FilePath => Path.Combine(directory, FileName);
+
+    /// <summary>Opens usage.json so it never blocks the Collector's atomic replace or a delete.</summary>
+    internal FileStream OpenForRead() =>
+        new(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
     public UsageSnapshot? TryRead()
     {
         try
         {
-            var bytes = File.ReadAllBytes(FilePath);
-            var snapshot = JsonSerializer.Deserialize(bytes, SnapshotJsonContext.Default.UsageSnapshot);
+            using var stream = OpenForRead();
+            var snapshot = JsonSerializer.Deserialize(stream, SnapshotJsonContext.Default.UsageSnapshot);
             return IsValid(snapshot) ? snapshot : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
@@ -31,27 +33,37 @@ internal sealed class SnapshotStore(string directory)
         }
     }
 
-    public void Write(UsageSnapshot snapshot)
-    {
-        Directory.CreateDirectory(directory);
-        var temp = Path.Combine(directory, TempPrefix + Guid.NewGuid().ToString("N") + TempSuffix);
-        try
-        {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, snapshot, SnapshotJsonContext.Default.UsageSnapshot);
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(temp, FilePath, overwrite: true);
-        }
-        finally
-        {
-            TryDelete(temp);
-        }
-    }
+    public void Write(UsageSnapshot snapshot) =>
+        AtomicFile.Write(FilePath, stream =>
+            JsonSerializer.Serialize(stream, snapshot, SnapshotJsonContext.Default.UsageSnapshot));
 
     /// <summary>Read-merge-write under a cross-process lock. Returns the snapshot now on disk (or null).</summary>
-    public UsageSnapshot? Update(Func<UsageSnapshot?, UsageSnapshot?> merge, TimeSpan lockTimeout)
+    public UsageSnapshot? Update(Func<UsageSnapshot?, UsageSnapshot?> merge, TimeSpan lockTimeout) =>
+        WithLock(lockTimeout, () =>
+        {
+            var existing = TryRead();
+            var merged = merge(existing);
+            if (merged is null) return existing;
+            Write(merged);
+            return merged;
+        });
+
+    /// <summary>Deletes usage.json under the same lock as Update. True if the file is gone afterwards.</summary>
+    public bool Delete(TimeSpan lockTimeout) =>
+        WithLock(lockTimeout, () =>
+        {
+            try
+            {
+                File.Delete(FilePath);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // fall through to the existence check
+            }
+            return !File.Exists(FilePath);
+        });
+
+    private T WithLock<T>(TimeSpan lockTimeout, Func<T> action)
     {
         using var mutex = new Mutex(initiallyOwned: false, MutexName());
         bool acquired;
@@ -68,11 +80,7 @@ internal sealed class SnapshotStore(string directory)
 
         try
         {
-            var existing = TryRead();
-            var merged = merge(existing);
-            if (merged is null) return existing;
-            Write(merged);
-            return merged;
+            return action();
         }
         finally
         {
@@ -96,9 +104,4 @@ internal sealed class SnapshotStore(string directory)
 
     private static bool IsValid(QuotaWindow? w) =>
         w is null || (double.IsFinite(w.UsedPercentage) && w.UsedPercentage is >= 0 and <= 100);
-
-    private static void TryDelete(string path)
-    {
-        try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-    }
 }

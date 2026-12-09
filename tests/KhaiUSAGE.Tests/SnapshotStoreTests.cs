@@ -104,6 +104,42 @@ public class SnapshotStoreTests
     }
 
     [Fact]
+    public void Write_SucceedsWhileReaderHoldsFile()
+    {
+        using var dir = new TempDir();
+        var store = new SnapshotStore(dir.Path);
+        store.Write(Sample);
+
+        using (var s = store.OpenForRead())
+        {
+            store.Write(Sample with { UpdatedAtUtc = Now.AddMinutes(1) });
+        }
+
+        Assert.Equal(Now.AddMinutes(1), store.TryRead()!.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public void Delete_RemovesSnapshot()
+    {
+        using var dir = new TempDir();
+        var store = new SnapshotStore(dir.Path);
+        store.Write(Sample);
+
+        Assert.True(store.Delete(TimeSpan.FromSeconds(2)));
+
+        Assert.Null(store.TryRead());
+        Assert.False(File.Exists(store.FilePath));
+    }
+
+    [Fact]
+    public void Delete_WhenMissing_ReturnsTrue()
+    {
+        using var dir = new TempDir();
+
+        Assert.True(new SnapshotStore(dir.Path).Delete(TimeSpan.FromSeconds(2)));
+    }
+
+    [Fact]
     public void Update_MergeReturnsNull_DoesNotWrite()
     {
         using var dir = new TempDir();

@@ -1,0 +1,12 @@
+<!-- Light theme. Keys are shared with Dark.xaml; views reference them with DynamicResource. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="PopupBackgroundBrush" Color="#F9F9F9" />
+    <SolidColorBrush x:Key="PopupForegroundBrush" Color="#1B1B1B" />
+    <SolidColorBrush x:Key="SecondaryTextBrush" Color="#5F5F5F" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#D6D6D6" />
+    <SolidColorBrush x:Key="BarTrackBrush" Color="#E3E3E3" />
+    <SolidColorBrush x:Key="LinkBrush" Color="#005FB8" />
+    <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#EAEAEA" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#C42B1C" />
+</ResourceDictionary>
