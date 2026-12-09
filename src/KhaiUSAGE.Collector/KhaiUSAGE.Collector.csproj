@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>KhaiUSAGE.Collector</RootNamespace>
+    <AssemblyName>KhaiUSAGE.Collector</AssemblyName>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KhaiUSAGE.Tests" />
+    <!-- The Collector must never use the network: drop the SDK's implicit System.Net.Http using. -->
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+
+</Project>
