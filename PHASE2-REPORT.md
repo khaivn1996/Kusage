@@ -104,7 +104,7 @@ Xem mục 9.4 (trạng thái mới nhất, sau khi chuyển sang mod).
 
 ## 8. Đề xuất tiếp theo
 
-1. Chủ dự án quyết định về RAM của WPF: chấp nhận, thử giảm (GC cộng trim working set sau khi đóng UI), hoặc chuyển sang WinForms.
+1. ~~Quyết định về RAM của WPF~~: **chủ dự án quyết định giữ WPF** (09/12/2026), chấp nhận mức RAM vượt ngân sách §9.
 2. ~~Hướng xử lý giới hạn Claude Desktop/VS Code (mục 5.3)~~: **đã giải quyết bằng mod**, xem mục 9.
 3. Commit khi chủ dự án cho phép.
 4. Ghi chú để làm sau: thử trên máy không có Git Bash (giờ chỉ ảnh hưởng statusLine cũ), thử VS Code, sleep/resume, nhiều màn hình.
@@ -155,5 +155,5 @@ Mục 5.3 cho thấy Claude Desktop không gọi statusLine, nên app thường 
 ### 9.5. Giới hạn còn lại
 
 - Quota dùng qua tab Chat thường hoặc claude.ai chỉ hiện ở lần cập nhật kế tiếp từ một phiên Code.
-- Chưa có license cho mod (`UNLICENSED`), chờ chủ dự án chọn.
+- License: chủ dự án giao cho người thực hiện chọn; đã áp dụng **MIT** cho cả repo (`LICENSE`) và mod (`plugin.json`).
 - Reinstall gỡ plugin trước rồi mới kiểm marketplace; nếu thất bại, bấm Install để cài lại.

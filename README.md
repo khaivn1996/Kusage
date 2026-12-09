@@ -4,7 +4,7 @@
 
 Ứng dụng Windows 11 local-first hiển thị quota Claude Code (5 giờ / tuần). Không đăng nhập, không đọc token/cookie, không gửi network request, không telemetry.
 
-**Trạng thái:** Phase 2 — Tray app (WPF) + Collector. Chờ chủ dự án nghiệm thu trên máy thật; xem [PHASE2-REPORT.md](PHASE2-REPORT.md).
+**Trạng thái:** Phase 2 — Tray app (WPF) + Collector + mod Claude Code `khaiusage-feed`. Đã nghiệm thu trên máy thật; xem [PHASE2-REPORT.md](PHASE2-REPORT.md).
 
 ## Thành phần hiện có
 
@@ -118,3 +118,7 @@ Muốn thử Collector mà không cài mod, tạo file settings tạm trỏ tớ
 - [PHASE0-REPORT.md](PHASE0-REPORT.md) — xác minh nguồn dữ liệu trên Claude Team (GO).
 - [PHASE1-REPORT.md](PHASE1-REPORT.md) — báo cáo Collector.
 - [PHASE2-REPORT.md](PHASE2-REPORT.md) — báo cáo tray app và nghiệm thu thật.
+
+## License
+
+[MIT](LICENSE). Áp dụng cho toàn bộ repo, kể cả mod `khaiusage-feed`.
