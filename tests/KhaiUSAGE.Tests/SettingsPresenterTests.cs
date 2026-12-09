@@ -65,15 +65,17 @@ public class SettingsPresenterTests
     /// settings.json with a command that lacks <c>--data-dir</c>; Connect is allowed only on a <c>--claude-settings</c> file.
     /// </summary>
     [Theory]
-    [InlineData(false, false, true, true)]
-    [InlineData(false, true, true, true)]
-    [InlineData(true, false, false, false)]
-    [InlineData(true, true, false, true)]
-    public void Restrictions_TestMode(bool dataDirOverridden, bool claudeSettingsOverridden, bool autoStartAllowed, bool integrationAllowed)
+    [InlineData(false, false, true, true, true)]
+    [InlineData(false, true, true, true, false)]
+    [InlineData(true, false, false, false, false)]
+    [InlineData(true, true, false, true, false)]
+    public void Restrictions_TestMode(bool dataDirOverridden, bool claudeSettingsOverridden, bool autoStartAllowed, bool integrationAllowed, bool modAllowed)
     {
         var r = SettingsPresenter.Restrictions(dataDirOverridden, claudeSettingsOverridden);
 
-        Assert.Equal(new SettingsRestrictions(autoStartAllowed, integrationAllowed), r);
+        Assert.Equal(new SettingsRestrictions(autoStartAllowed, integrationAllowed, claudeSettingsOverridden), r);
+        Assert.Equal(modAllowed, r.ModAllowed);
+        Assert.Equal(modAllowed ? null : SettingsPresenter.ModTestModeNote, r.ModNote);
         Assert.Equal(autoStartAllowed ? null : SettingsPresenter.TestModeNote, r.AutoStartNote);
         Assert.Equal(integrationAllowed ? null : SettingsPresenter.TestModeNote, r.IntegrationNote);
     }
@@ -83,8 +85,9 @@ public class SettingsPresenterTests
     {
         Assert.Equal(new SettingsRestrictions(true, true), SettingsPresenter.Restrictions(AppOptions.Parse([])));
         Assert.Equal(new SettingsRestrictions(false, false), SettingsPresenter.Restrictions(AppOptions.Parse(["--data-dir", @"C:\t"])));
-        Assert.Equal(new SettingsRestrictions(false, true),
+        Assert.Equal(new SettingsRestrictions(false, true, true),
             SettingsPresenter.Restrictions(AppOptions.Parse(["--data-dir", @"C:\t", "--claude-settings", @"C:\t\s.json"])));
+        Assert.False(SettingsPresenter.Restrictions(AppOptions.Parse(["--claude-settings", @"C:\t\s.json"])).ModAllowed);
     }
 
     private static readonly TimeZoneInfo Tz = TimeZoneInfo.CreateCustomTimeZone("GMT+7", TimeSpan.FromHours(7), "GMT+7", "GMT+7");
@@ -101,5 +104,71 @@ public class SettingsPresenterTests
     public void PopupReadError_WithoutSnapshot_DoesNotClaimLastGoodData()
     {
         Assert.Equal("Couldn't read usage.json at 10:05", UsagePopup.ReadErrorLine(hasSnapshot: false, ErrorAt, Tz));
+    }
+
+    [Theory]
+    [InlineData(ModState.ClaudeNotFound, null, null, "Claude Code CLI not found. Install it, then run these two commands in a terminal:")]
+    [InlineData(ModState.TooOld, "2.1.100", null, "Claude Code 2.1.100 is too old; mods need 2.1.286 or later.")]
+    [InlineData(ModState.ModFilesMissing, null, null, "Mod files not found next to the app. Install the app with scripts/publish.ps1.")]
+    [InlineData(ModState.NotInstalled, null, null, "Not installed.")]
+    [InlineData(ModState.Installed, null, null, "Installed. Quota updates from every Claude Code session.")]
+    [InlineData(ModState.InstalledElsewhere, null, @"C:\other\mod", @"Installed from another folder (C:\other\mod). Reinstall to use this copy.")]
+    [InlineData(ModState.Disabled, null, null, "Installed but disabled.")]
+    [InlineData(ModState.Unknown, null, null, "Couldn't talk to the Claude Code CLI: boom")]
+    public void ModText_PerState(ModState state, string? version, string? from, string expected)
+    {
+        var detail = state == ModState.Unknown ? "boom" : null;
+        Assert.Equal(expected, SettingsPresenter.ModText(new ModStatus(state, version, from, detail)));
+    }
+
+    [Theory]
+    [InlineData(ModState.ClaudeNotFound, false, false, false, false)]
+    [InlineData(ModState.TooOld, false, false, false, false)]
+    [InlineData(ModState.ModFilesMissing, false, false, false, false)]
+    [InlineData(ModState.NotInstalled, true, false, false, false)]
+    [InlineData(ModState.Installed, false, false, false, true)]
+    [InlineData(ModState.InstalledElsewhere, false, true, false, true)]
+    [InlineData(ModState.Disabled, false, false, true, true)]
+    [InlineData(ModState.Unknown, false, false, false, false)]
+    public void ModButtons_Matrix(ModState state, bool install, bool reinstall, bool enable, bool remove)
+    {
+        var buttons = SettingsPresenter.ModButtons(new ModStatus(state, "2.1.340", null, null), new SettingsRestrictions(true, true));
+        Assert.Equal((install, reinstall, enable, remove), buttons);
+    }
+
+    [Fact]
+    public void ModButtons_AllOff_WhenOnlyClaudeSettingsOverridden()
+    {
+        var r = SettingsPresenter.Restrictions(dataDirectoryOverridden: false, claudeSettingsOverridden: true);
+        foreach (var state in Enum.GetValues<ModState>())
+            Assert.Equal((false, false, false, false), SettingsPresenter.ModButtons(new ModStatus(state, null, null, null), r));
+    }
+
+    [Fact]
+    public void ClaudeNotFoundCommands_UseTheRealMarketplacePath()
+    {
+        var text = SettingsPresenter.ClaudeNotFoundCommands(@"C:\Apps\KhaiUSAGE\mod");
+        Assert.Equal(
+            "claude plugin marketplace add \"C:\\Apps\\KhaiUSAGE\\mod\"" + Environment.NewLine +
+            "claude plugin install khaiusage-feed@khaiusage --scope user", text);
+    }
+
+    [Theory]
+    [InlineData(true, false)]   // integration not allowed
+    [InlineData(false, true)]   // --data-dir without --claude-settings
+    [InlineData(false, false)]
+    public void ModButtons_AllOff_InTestMode(bool autoStart, bool integration)
+    {
+        foreach (var state in Enum.GetValues<ModState>())
+            Assert.Equal((false, false, false, false),
+                SettingsPresenter.ModButtons(new ModStatus(state, null, null, null), new SettingsRestrictions(autoStart, integration)));
+    }
+
+    [Fact]
+    public void ModButtons_AllOff_WhileCommandRuns()
+    {
+        foreach (var state in Enum.GetValues<ModState>())
+            Assert.Equal((false, false, false, false),
+                SettingsPresenter.ModButtons(new ModStatus(state, null, null, null), new SettingsRestrictions(true, true), busy: true));
     }
 }

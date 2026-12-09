@@ -28,6 +28,9 @@ public static class AppPaths
 
     public static string CollectorExe => Path.Combine(AppContext.BaseDirectory, "KhaiUSAGE.Collector.exe");
 
+    /// <summary>The bundled Claude Code mod marketplace, next to the app (scripts/publish.ps1 copies it there).</summary>
+    public static string ModMarketplaceDir => Path.Combine(AppContext.BaseDirectory, "mod");
+
     public static string AppExe => Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "KhaiUSAGE.exe");
 
     /// <summary>True when running from a <c>bin\Debug\</c> or <c>bin\Release\</c> build folder.</summary>

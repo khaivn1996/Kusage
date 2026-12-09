@@ -240,8 +240,12 @@ public partial class App : System.Windows.Application
         }
 
         var claude = new ClaudeIntegration(AppPaths.ClaudeSettingsPath, AppPaths.CollectorExe, AppPaths.BackupDirectory);
+        var modInstaller = new ClaudeModInstaller(
+            new ProcessCommandRunner(),
+            ClaudeCliLocator.Find(ClaudeCliLocator.LookupOnPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            AppPaths.ModMarketplaceDir);
         var restrictions = SettingsPresenter.Restrictions(AppPaths.IsDataDirectoryOverridden, AppPaths.IsClaudeSettingsOverridden);
-        var window = new SettingsWindow(_settings, ApplySettings, new AutoStart(), claude, AppPaths.ClaudeSettingsPath, ResetData, restrictions);
+        var window = new SettingsWindow(_settings, ApplySettings, new AutoStart(), claude, modInstaller, AppPaths.ClaudeSettingsPath, ResetData, restrictions);
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_settingsWindow, window)) _settingsWindow = null;

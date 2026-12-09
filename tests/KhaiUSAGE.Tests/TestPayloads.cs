@@ -11,6 +11,17 @@ internal static class TestPayloads
 
     public static readonly DateTimeOffset Now = new(2026, 12, 9, 0, 41, 43, TimeSpan.Zero);
 
+    // 2026-12-09T09:20:00Z: the five-hour reset of the mod's buildPayload sample.
+    public const long ModFiveHourResetEpoch = 1796808000;
+
+    /// <summary>
+    /// Exactly what mod/khaiusage-feed writes to the Collector's stdin for its sample
+    /// (hooks/register.test.ts, PAYLOAD_A). Keep the two byte-identical.
+    /// </summary>
+    public const string ModPayloadSample =
+        "{\"rate_limits\":{\"five_hour\":{\"used_percentage\":60,\"resets_at\":1796808000}," +
+        "\"seven_day\":{\"used_percentage\":31,\"resets_at\":1797346800}}}";
+
     public const string SensitiveEnvelope =
         "\"cwd\":\"C:/SECRET_CWD\",\"session_id\":\"SECRET_SESSION\",\"transcript_path\":\"C:/SECRET_TRANSCRIPT.jsonl\"," +
         "\"version\":\"2.1.340\",\"workspace\":{\"current_dir\":\"C:/SECRET_WS\",\"repo\":{\"owner\":\"SECRET_OWNER\",\"name\":\"SECRET_REPO\"}}," +

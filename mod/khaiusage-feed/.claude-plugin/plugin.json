@@ -1,0 +1,8 @@
+{
+  "name": "khaiusage-feed",
+  "version": "0.2.0",
+  "description": "Feeds Claude Code's five-hour and seven-day quota figures to the KhaiUSAGE tray app through its local Collector. Sends nothing else, calls no model and no network.",
+  "author": { "name": "KhaiUSAGE" },
+  "license": "UNLICENSED",
+  "network": { "hosts": [] }
+}

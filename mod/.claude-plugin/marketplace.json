@@ -1,0 +1,14 @@
+{
+  "name": "khaiusage",
+  "owner": { "name": "KhaiUSAGE" },
+  "metadata": {
+    "description": "The Claude Code mod that ships with the KhaiUSAGE tray app."
+  },
+  "plugins": [
+    {
+      "name": "khaiusage-feed",
+      "source": "./khaiusage-feed",
+      "description": "Feeds Claude Code's five-hour and seven-day quota figures to the KhaiUSAGE tray app."
+    }
+  ]
+}

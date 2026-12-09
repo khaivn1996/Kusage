@@ -585,11 +585,40 @@ public class ClaudeIntegrationTests
     [InlineData("{\"env\":{\"A\":1,\"A\":2}}", true)]
     [InlineData("garbage {", true)]
     [InlineData("[]", true)]
+    [InlineData("{\"pluginConfigs\":{\"cc-plugin-sec-default@builtin\":{\"options\":{\"allowManagedModsOnly\":true}}}}", true)]
+    [InlineData("{\"pluginConfigs\":{\"cc-plugin-sec-default@builtin\":{\"options\":{\"allowManagedModsOnly\":false}}}}", false)]
     public void ManagedPolicyWarning_Detects(string? json, bool warns)
     {
         var warning = ClaudeIntegration.ManagedPolicyWarning(json);
         if (warns) Assert.False(string.IsNullOrWhiteSpace(warning));
         else Assert.Null(warning);
+    }
+
+    [Fact]
+    public void ManagedPolicyWarning_ManagedStatusLine_OnlyAffectsLegacyStatusLine()
+    {
+        var w = ClaudeIntegration.ManagedPolicyWarning("{\"statusLine\":{\"type\":\"command\",\"command\":\"x\"}}")!;
+        Assert.Contains("legacy", w, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("may block the KhaiUSAGE mod", w);
+    }
+
+    [Theory]
+    [InlineData("{\"disableAllHooks\":true}", "disableAllHooks")]
+    [InlineData("{\"allowManagedHooksOnly\":true}", "allowManagedHooksOnly")]
+    [InlineData("{\"pluginConfigs\":{\"cc-plugin-sec-default@builtin\":{\"options\":{\"allowManagedModsOnly\":true}}}}", "allowManagedModsOnly")]
+    public void ManagedPolicyWarning_ModBlockingReasons_SayTheModMayBeBlocked(string json, string reason)
+    {
+        var w = ClaudeIntegration.ManagedPolicyWarning(json)!;
+        Assert.Contains("may block the KhaiUSAGE mod", w);
+        Assert.Contains(reason, w);
+    }
+
+    [Fact]
+    public void ManagedPolicyWarning_StatusLineAndModBlocker_MentionsBoth()
+    {
+        var w = ClaudeIntegration.ManagedPolicyWarning("{\"statusLine\":{},\"disableAllHooks\":true}")!;
+        Assert.Contains("may block the KhaiUSAGE mod", w);
+        Assert.Contains("legacy", w, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

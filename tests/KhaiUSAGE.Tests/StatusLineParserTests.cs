@@ -18,6 +18,17 @@ public class StatusLineParserTests
     }
 
     [Fact]
+    public void ModPayloadSample_IsAccepted()
+    {
+        // Contract with mod/khaiusage-feed: the exact stdin its buildPayload test expects.
+        var r = Parse(ModPayloadSample);
+
+        Assert.Equal(ParseStatus.Ok, r.Status);
+        Assert.Equal(new QuotaWindow(60, DateTimeOffset.FromUnixTimeSeconds(ModFiveHourResetEpoch), Now), r.FiveHour);
+        Assert.Equal(new QuotaWindow(31, DateTimeOffset.FromUnixTimeSeconds(SevenDayResetEpoch), Now), r.SevenDay);
+    }
+
+    [Fact]
     public void Utf8ByteOrderMark_IsAccepted()
     {
         // Windows PowerShell 5.1 pipes stdin with a UTF-8 BOM.

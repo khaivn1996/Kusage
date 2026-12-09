@@ -169,7 +169,7 @@ public sealed class ClaudeIntegration(string settingsPath, string collectorExePa
         return Commit(snap, root, nowLocal, "Disconnected from Claude Code.");
     }
 
-    /// <summary>Non-null when a managed (organization) policy could block or override the status line.</summary>
+    /// <summary>Non-null when a managed (organization) policy could block or override the mod or the status line.</summary>
     public static string? ManagedPolicyWarning(string? managedSettingsJson) =>
         ManagedPolicyWarning(managedSettingsJson is null ? [] : [managedSettingsJson]);
 
@@ -181,6 +181,7 @@ public sealed class ClaudeIntegration(string settingsPath, string collectorExePa
     public static string? ManagedPolicyWarning(IEnumerable<string> managedSettingsJsonSources)
     {
         var reasons = new List<string>();
+        var managedStatusLine = false;
         var unreadable = false;
         foreach (var source in managedSettingsJsonSources)
         {
@@ -192,9 +193,10 @@ public sealed class ClaudeIntegration(string settingsPath, string collectorExePa
                     unreadable = true;
                     continue;
                 }
-                if (root.ContainsKey(StatusLineKey)) reasons.Add("sets its own statusLine");
+                if (root.ContainsKey(StatusLineKey)) managedStatusLine = true;
                 if (IsTrue(root, "disableAllHooks")) reasons.Add("disableAllHooks is on");
                 if (IsTrue(root, "allowManagedHooksOnly")) reasons.Add("allowManagedHooksOnly is on");
+                if (IsManagedModsOnly(root)) reasons.Add("allowManagedModsOnly is on");
             }
             catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException or FormatException)
             {
@@ -202,11 +204,15 @@ public sealed class ClaudeIntegration(string settingsPath, string collectorExePa
             }
         }
 
+        var parts = new List<string>();
         if (reasons.Count > 0)
-            return "Your organization's Claude Code policy may block the KhaiUSAGE status line (" +
-                   string.Join(", ", reasons.Distinct()) + ").";
+            parts.Add("Your organization's Claude Code policy may block the KhaiUSAGE mod (" +
+                      string.Join(", ", reasons.Distinct()) + ").");
+        if (managedStatusLine)
+            parts.Add("Your organization's policy sets its own statusLine, which only affects the legacy KhaiUSAGE status line, not the mod.");
+        if (parts.Count > 0) return string.Join(" ", parts);
         return unreadable
-            ? "Your organization's Claude Code managed settings could not be read, so KhaiUSAGE cannot verify that policy allows its status line."
+            ? "Your organization's Claude Code managed settings could not be read, so KhaiUSAGE cannot verify that policy allows its mod or status line."
             : null;
     }
 
@@ -272,6 +278,13 @@ public sealed class ClaudeIntegration(string settingsPath, string collectorExePa
 
     private static IntegrationResult LinkResult() =>
         new(false, "Claude Code settings.json is a link (symbolic link or junction); KhaiUSAGE did not change it. Add the statusLine manually.", null);
+
+    /// <summary><c>pluginConfigs."cc-plugin-sec-default@builtin".options.allowManagedModsOnly: true</c> (stops user-installed mods).</summary>
+    private static bool IsManagedModsOnly(JsonObject root) =>
+        root["pluginConfigs"] is JsonObject configs
+        && configs["cc-plugin-sec-default@builtin"] is JsonObject plugin
+        && plugin["options"] is JsonObject options
+        && IsTrue(options, "allowManagedModsOnly");
 
     private static bool IsTrue(JsonObject o, string key) =>
         o.TryGetPropertyValue(key, out var v) && v is JsonValue && v.GetValueKind() == JsonValueKind.True;

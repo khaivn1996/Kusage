@@ -1,0 +1,32 @@
+[
+  {
+    "id": "superpowers@anthropic-plugin-directory",
+    "version": "7.0.2-22f0b463e7a5",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "C:\\Users\\Someone\\.claude\\plugins\\cache\\anthropic-plugin-directory\\superpowers\\7.0.2-22f0b463e7a5",
+    "installedAt": "2026-11-12T09:28:44.910Z",
+    "lastUpdated": "2026-11-13T04:12:49.123Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "khaiusage-feed@khaiusage",
+    "version": "0.2.0",
+    "scope": "user",
+    "enabled": false,
+    "installPath": "C:\\Users\\Someone\\.claude\\plugins\\cache\\khaiusage\\khaiusage-feed\\0.2.0",
+    "readFromFolder": "{MOD}\\khaiusage-feed",
+    "folderVersion": "0.2.0",
+    "installedAt": "2026-12-09T07:12:22.456Z",
+    "lastUpdated": "2026-12-09T07:12:22.456Z",
+    "projectEnabled": false
+  },
+  {
+    "id": "cc-plugin-telemetry@builtin",
+    "version": "unknown",
+    "scope": "user",
+    "enabled": true,
+    "displayName": "Plugin telemetry",
+    "defaultEnabled": true
+  }
+]

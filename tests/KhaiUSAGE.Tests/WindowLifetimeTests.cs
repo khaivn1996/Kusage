@@ -43,6 +43,7 @@ public class WindowLifetimeTests(ITestOutputHelper output)
                 _ => true,
                 new AutoStart(runKey),
                 new ClaudeIntegration(settingsPath, Path.Combine(dir.Path, "KhaiUSAGE.Collector.exe"), Path.Combine(dir.Path, "backups")),
+                new ClaudeModInstaller(new ProcessCommandRunner(), null, Path.Combine(dir.Path, "mod")),
                 settingsPath,
                 () => throw new InvalidOperationException("not used"),
                 SettingsPresenter.Restrictions(dataDirectoryOverridden: true, claudeSettingsOverridden: true))));

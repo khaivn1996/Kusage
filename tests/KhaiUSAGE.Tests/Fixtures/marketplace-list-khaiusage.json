@@ -1,0 +1,14 @@
+[
+  {
+    "name": "claude-plugins-official",
+    "source": "github",
+    "repo": "anthropics/claude-plugins-official",
+    "installLocation": "C:\\Users\\Someone\\.claude\\plugins\\marketplaces\\claude-plugins-official"
+  },
+  {
+    "name": "khaiusage",
+    "source": "directory",
+    "path": "{MOD}",
+    "installLocation": "{MOD}"
+  }
+]

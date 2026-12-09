@@ -34,6 +34,8 @@ Chủ dự án chọn **A**. Nếu RAM đo được vượt ngân sách → báo
 ## 5. Các quyết định đã chốt
 
 ### 5.1 Tích hợp Claude Code (chủ dự án chọn "nút Kết nối trong Settings")
+
+> **Ghi chú (2026-12-09):** bản cài mới dùng thiết kế mod `khaiusage-feed` thay cho statusLine; xem [2026-12-09-claude-mod-feed-design.md](2026-12-09-claude-mod-feed-design.md). Nội dung dưới đây giữ nguyên làm lịch sử và cho phần Disconnect legacy.
 File đích: `%CLAUDE_CONFIG_DIR%\settings.json` nếu biến được đặt, ngược lại `%USERPROFILE%\.claude\settings.json`.
 
 - **Trạng thái** (hiển thị trong Settings): `NotConnected` (không có `statusLine`) · `Connected` (statusLine.command là đúng một path tới Collector của bản app đang chạy, dạng trần hoặc trong ngoặc kép) · `ConnectedElsewhere` (command là đúng một path — trần hoặc trong ngoặc kép, không tham số/toán tử — tới `KhaiUSAGE.Collector.exe` nhưng path khác — ví dụ đã di chuyển app → đề nghị "Kết nối lại") · `OtherStatusLine` (statusLine của công cụ khác, kể cả lệnh ghép có nhắc tới Collector) · `Invalid` (file không phải JSON object hợp lệ).

@@ -8,7 +8,7 @@
 
 ## Thành phần hiện có
 
-`src/KhaiUSAGE.Collector` — lệnh `statusLine` cho Claude Code:
+`src/KhaiUSAGE.Collector` — nhận JSON quota từ mod `khaiusage-feed` (hoặc `statusLine` cũ) của Claude Code:
 
 1. Nhận JSON StatusLine qua stdin (tối đa 1 MiB).
 2. Chỉ lấy `rate_limits.five_hour` / `seven_day` (`used_percentage`, `resets_at`), bỏ mọi trường khác (path, repo, session, cost…).
@@ -53,7 +53,7 @@ Ghi dưới named mutex theo thư mục dữ liệu. File tạm nằm cùng thư
 - **Popup** (click trái): 2 khối quota (5 giờ, tuần) với % và giờ reset theo giờ Windows, "Last updated", link `Open official usage` và `Settings`.
 - **Trạng thái dữ liệu** mỗi window: **Fresh** (nhận ≤ 5 phút), **Aging** (> 5 phút), **Stale** (> 15 phút — màu xám, mờ, ghi "Stale"; không coi là số mới), **Waiting** (đã qua giờ reset, chờ Claude Code gửi số mới; không tự về 0%), **N/A** (chưa có dữ liệu; không bao giờ hiển thị 0%).
 - **Cảnh báo** khi chạm ngưỡng 80 / 95 / 100% (sửa hoặc tắt được), mỗi ngưỡng một lần cho mỗi chu kỳ, chỉ dựa trên dữ liệu Fresh/Aging.
-- **Settings:** Theme (System/Light/Dark), Display (Used/Remaining), Notifications + ngưỡng, Start with Windows, Claude Code (Connect/Disconnect), Reset data.
+- **Settings:** Theme (System/Light/Dark), Display (Used/Remaining), Notifications + ngưỡng, Start with Windows, Claude Code (Install/Reinstall/Enable/Remove mod; Disconnect statusLine cũ), Reset data.
 - Lỗi không lường trước được ghi vào `%LOCALAPPDATA%\KhaiUSAGE\crash.log` (chỉ thời điểm, version, loại lỗi + stack trace; không có dữ liệu quota hay nội dung file; tối đa 256 KB + một bản `crash.log.1`).
 
 ## Build & test
@@ -70,17 +70,44 @@ Yêu cầu .NET 10 SDK. Test dùng dữ liệu synthetic, không chứa dữ li�
 
 ## Cài đặt & tích hợp Claude Code
 
-Yêu cầu .NET 10 Desktop Runtime (bản build framework-dependent) và không cần quyền admin.
+Yêu cầu .NET 10 Desktop Runtime (bản build framework-dependent) và không cần quyền admin. Mod cần **Claude Code ≥ 2.1.286** (Claude Code Desktop: kiểm tra bằng `/status`).
 
-1. Publish: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1` (`Bypass` chỉ áp dụng cho tiến trình này, không đổi policy của máy; chạy test, rồi publish vào `%LOCALAPPDATA%\Programs\KhaiUSAGE`, in SHA-256 của `KhaiUSAGE.exe` và `KhaiUSAGE.Collector.exe`). Có thể truyền `-Destination <thư mục>`. Script từ chối chạy nếu KhaiUSAGE đang chạy từ thư mục đích — thoát app từ menu tray trước.
+1. Publish: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1` (`Bypass` chỉ áp dụng cho tiến trình này, không đổi policy của máy; chạy test, publish vào `%LOCALAPPDATA%\Programs\KhaiUSAGE` cùng thư mục `mod\` của mod, in SHA-256 của `KhaiUSAGE.exe` và `KhaiUSAGE.Collector.exe`). Có thể truyền `-Destination <thư mục>`. Script từ chối chạy nếu KhaiUSAGE đang chạy từ thư mục đích — thoát app từ menu tray trước. Sau khi publish, trong các phiên Claude Code đang mở chạy `/reload-plugins`.
 2. Chạy `KhaiUSAGE.exe` trong thư mục đó; icon xuất hiện ở khay hệ thống.
-   Đường dẫn cài đặt **không nên chứa dấu cách** hay ký tự đặc biệt (thư mục mặc định ở trên là ổn, trừ khi tên user Windows có dấu cách). Claude Code trên Windows chạy statusLine bằng Git Bash nếu có, nếu không thì bằng PowerShell; path có dấu cách phải nằm trong ngoặc kép và dạng đó chỉ chạy được với Git Bash (Settings sẽ cảnh báo). Path chứa `$`, backtick hoặc `"` thì Connect từ chối.
-3. **Settings → Connect** để thêm `statusLine` vào `~/.claude/settings.json` (có backup trong `%LOCALAPPDATA%\KhaiUSAGE\backups`, chỉ đụng key `statusLine`, từ chối nếu công cụ khác đã dùng `statusLine`).
-   Mỗi backup là **bản sao đầy đủ** của `settings.json`, nên có thể chứa bí mật trong mục `env` (API key, token…). Xoá các file trong `backups` khi không cần nữa.
-4. Sau khi đổi tài khoản Claude, dùng **Reset data** để xoá `usage.json` cũ; icon hiển thị N/A cho tới khi Claude Code gửi dữ liệu mới.
-5. Gỡ cài đặt: **Settings → Disconnect** trước (trả `settings.json` về trạng thái cũ), tắt Start with Windows nếu đã bật, thoát app, rồi xoá thư mục cài đặt. Nếu muốn xoá sạch, xoá thêm `%LOCALAPPDATA%\KhaiUSAGE` (dữ liệu quota, settings của app, `notify-state.json`, `backups`, `crash.log`).
+3. **Settings → Install mod** để cài mod `khaiusage-feed`. App chỉ dùng lệnh `claude plugin ...`, không sửa tay `settings.json`. Hoặc cài thủ công. Trong **cmd**:
 
-Muốn thử Collector mà không sửa `~/.claude/settings.json`, tạo file settings tạm trỏ tới `KhaiUSAGE.Collector.exe` rồi chạy `claude --settings khaiusage-settings.json`:
+   ```text
+   claude plugin marketplace add "%LOCALAPPDATA%\Programs\KhaiUSAGE\mod"
+   claude plugin install khaiusage-feed@khaiusage --scope user
+   ```
+
+   Trong **PowerShell**:
+
+   ```powershell
+   claude plugin marketplace add "$env:LOCALAPPDATA\Programs\KhaiUSAGE\mod"
+   claude plugin install khaiusage-feed@khaiusage --scope user
+   ```
+
+   Rồi mở phiên Claude Code mới hoặc chạy `/reload-plugins`.
+4. Sau khi đổi tài khoản Claude, dùng **Reset data** để xoá `usage.json` cũ; icon hiển thị N/A cho tới khi Claude Code gửi dữ liệu mới.
+5. Gỡ mod: **Settings → Remove mod**, hoặc thủ công:
+
+   ```text
+   claude plugin uninstall khaiusage-feed@khaiusage
+   claude plugin marketplace remove khaiusage
+   ```
+
+   Gỡ app: gỡ mod trước, tắt Start with Windows nếu đã bật, thoát app, rồi xoá thư mục cài đặt. Muốn xoá sạch, xoá thêm `%LOCALAPPDATA%\KhaiUSAGE` (dữ liệu quota, settings của app, `notify-state.json`, `backups`, `crash.log`).
+
+### Mod gửi gì
+
+Mod chỉ gửi **phần trăm đã dùng và giờ reset** của window 5 giờ và 7 ngày tới Collector cục bộ (`KhaiUSAGE.Collector.exe`, qua stdin). Không gửi token, nội dung hội thoại, đường dẫn hay thông tin khác; không gọi model, không gọi network. Mod gửi lúc phiên bắt đầu; gửi lại mỗi khi số liệu đổi (chỉ khi khác lần gửi trước); và cuối mỗi lượt chat gửi lại số hiện tại tối đa một lần mỗi 60 giây mỗi phiên, kể cả khi không đổi, để dữ liệu luôn mới. Quản trị viên (admin) có thể chặn mod của người dùng (`allowManagedModsOnly`, `allowManagedHooksOnly`, `disableAllHooks`…): Settings chỉ hiển thị cảnh báo chính sách; mod bị chặn vẫn có thể được cài nhưng sẽ không chạy, nên không có dữ liệu gửi về.
+
+### Cách cũ: statusLine (legacy)
+
+Các bản cài trước dùng `statusLine` trong `~/.claude/settings.json`. **Settings → Disconnect** vẫn có để gỡ cấu hình cũ này (chỉ xoá khoá `statusLine` sau khi sao lưu file hiện tại vào `%LOCALAPPDATA%\KhaiUSAGE\backups`; **không** khôi phục từ backup). Mỗi backup là **bản sao đầy đủ** của `settings.json`, nên có thể chứa bí mật trong mục `env` (API key, token…); xoá các file trong `backups` khi không cần nữa. Nên Disconnect statusLine cũ trước khi dùng mod để tránh gửi trùng.
+
+Muốn thử Collector mà không cài mod, tạo file settings tạm trỏ tới `KhaiUSAGE.Collector.exe` rồi chạy `claude --settings khaiusage-settings.json`:
 
 ```json
 { "statusLine": { "type": "command", "command": "C:/path/to/KhaiUSAGE.Collector.exe", "refreshInterval": 30 } }
