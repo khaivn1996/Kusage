@@ -15,6 +15,8 @@ public sealed record AppSettings
     public DisplayMode Display { get; init; } = DisplayMode.Used;
     public bool NotificationsEnabled { get; init; } = true;
     public int[] Thresholds { get; init; } = [80, 95, 100];
+    // set (not init): the source-generated deserializer sets every init-only property, so a key missing from an older settings.json would become false.
+    public bool ShowOnTaskbar { get; set; } = true;
 }
 
 [JsonSourceGenerationOptions(

@@ -53,8 +53,17 @@ Ghi dưới named mutex theo thư mục dữ liệu. File tạm nằm cùng thư
 - **Popup** (click trái): 2 khối quota (5 giờ, tuần) với % và giờ reset theo giờ Windows, "Last updated", link `Open official usage` và `Settings`.
 - **Trạng thái dữ liệu** mỗi window: **Fresh** (nhận ≤ 5 phút), **Aging** (> 5 phút), **Stale** (> 15 phút — màu xám, mờ, ghi "Stale"; không coi là số mới), **Waiting** (đã qua giờ reset, chờ Claude Code gửi số mới; không tự về 0%), **N/A** (chưa có dữ liệu; không bao giờ hiển thị 0%).
 - **Cảnh báo** khi chạm ngưỡng 80 / 95 / 100% (sửa hoặc tắt được), mỗi ngưỡng một lần cho mỗi chu kỳ, chỉ dựa trên dữ liệu Fresh/Aging.
-- **Settings:** Theme (System/Light/Dark), Display (Used/Remaining), Notifications + ngưỡng, Start with Windows, Claude Code (Install/Reinstall/Enable/Remove mod; Disconnect statusLine cũ), Reset data.
+- **Settings:** Theme (System/Light/Dark), Display (Used/Remaining), Notifications + ngưỡng, Show quota on the taskbar, Start with Windows, Claude Code (Install/Reinstall/Enable/Remove mod; Disconnect statusLine cũ), Reset data.
 - Lỗi không lường trước được ghi vào `%LOCALAPPDATA%\KhaiUSAGE\crash.log` (chỉ thời điểm, version, loại lỗi + stack trace; không có dữ liệu quota hay nội dung file; tối đa 256 KB + một bản `crash.log.1`).
+
+### Overlay trên taskbar (Windows 11)
+
+Hiển thị hai dòng nhỏ `5h` / `7d` (thanh + %) ở góc trái taskbar (cách mép trái 8 DIP), tức chỗ widget thời tiết. Overlay là cửa sổ riêng, không chèn vào Explorer, không lấy focus, không có nút trên taskbar. Chỉ hiện trên taskbar của màn hình chính (main display); taskbar của màn hình phụ không có overlay.
+
+- **Tắt Widgets của Windows:** Settings → Personalization → Taskbar → Widgets = Off (hoặc nút `Open taskbar settings` trong Settings của KhaiUSAGE). Khi Widgets đang bật, overlay không có chỗ nên tự ẩn.
+- **Tự ẩn khi không an toàn:** Widgets đang bật; taskbar căn trái; taskbar tự ẩn (auto-hide); không đủ chỗ bên trái nút Start; có ứng dụng toàn màn hình; taskbar không nằm ở đáy màn hình; không đọc được layout taskbar; hoặc overlay gặp lỗi (ghi vào `crash.log`, khởi động lại app để thử lại). Settings → Taskbar hiển thị lý do hiện tại, cập nhật trực tiếp.
+- **Bật/tắt:** Settings → Taskbar → `Show quota on the taskbar` (mặc định bật). Tắt thì app ngừng thăm dò taskbar.
+- **Click trái** mở popup; **click phải** mở menu: Open, Settings, Open official usage, Exit. Tooltip giống tooltip icon khay.
 
 ## Build & test
 

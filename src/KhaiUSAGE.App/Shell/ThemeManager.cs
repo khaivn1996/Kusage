@@ -49,6 +49,26 @@ public sealed class ThemeManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Reads HKCU SystemUsesLightTheme (the taskbar/Start theme, which can differ from the app theme).
+    /// Read-only; a missing or unreadable value means Light.
+    /// </summary>
+    public static bool TaskbarUsesLightTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(PersonalizeKey, writable: false);
+            return IsLightValue(key?.GetValue("SystemUsesLightTheme"));
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>DWORD 0 means dark; anything else (1, missing, wrong type) means light.</summary>
+    internal static bool IsLightValue(object? value) => value is not int v || v != 0;
+
     private void ApplyResolved()
     {
         if (_disposed) return;

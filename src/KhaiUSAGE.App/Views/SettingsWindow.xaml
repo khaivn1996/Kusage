@@ -113,6 +113,14 @@
             <TextBlock x:Name="ThresholdsHintText" Style="{StaticResource WarningText}" Visibility="Collapsed"
                        Text="{x:Static shell:SettingsPresenter.ThresholdsHint}" />
 
+            <TextBlock Style="{StaticResource SectionHeader}" Text="Taskbar" />
+            <CheckBox x:Name="ShowOnTaskbarCheck" Content="Show quota on the taskbar" Click="OnShowOnTaskbarClick" />
+            <TextBlock Style="{StaticResource SecondaryText}" Text="{x:Static shell:SettingsPresenter.TaskbarPrimaryOnlyNote}" />
+            <TextBlock x:Name="OverlayStatusText" Style="{StaticResource SecondaryText}" />
+            <StackPanel x:Name="OpenTaskbarSettingsPanel" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
+                <Button x:Name="OpenTaskbarSettingsButton" Content="Open taskbar settings" Click="OnOpenTaskbarSettingsClick" />
+            </StackPanel>
+
             <TextBlock Style="{StaticResource SectionHeader}" Text="Startup" />
             <CheckBox x:Name="StartWithWindowsCheck" Content="Start with Windows" Click="OnStartWithWindowsClick" />
             <TextBlock x:Name="AutoStartNoteText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" />

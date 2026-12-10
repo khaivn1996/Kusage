@@ -12,7 +12,7 @@ namespace KhaiUSAGE.App.Views;
 public sealed record PopupData(UsageSnapshot? Snapshot, DateTimeOffset? LastReadErrorUtc, DisplayMode Mode);
 
 /// <summary>
-/// Borderless usage popup near the cursor. Created on open and closed (not hidden) when it loses
+/// Borderless usage popup near the cursor (tray) or just above the taskbar overlay. Created on open and closed (not hidden) when it loses
 /// focus or Esc is pressed, so it costs no memory while closed.
 /// </summary>
 public partial class UsagePopup : Window
@@ -27,16 +27,24 @@ public partial class UsagePopup : Window
     private readonly Action? _openSettings;
     private readonly DispatcherTimer _timer;
     private readonly System.Drawing.Point _anchorPx;
+    private readonly Rect? _overlayAnchorPx;
     private bool _closing;
     private bool _placing;
 
     /// <param name="openSettings">Null hides the Settings link.</param>
-    public UsagePopup(Func<PopupData> source, Action openOfficialUsage, Action? openSettings)
+    /// <param name="anchorPx">
+    /// Taskbar overlay bounds in physical pixels: the popup then sits with its bottom-left corner at the overlay's
+    /// top-left (just above the taskbar). Null keeps the tray behavior (bottom-right corner at the cursor).
+    /// </param>
+    public UsagePopup(Func<PopupData> source, Action openOfficialUsage, Action? openSettings, Rect? anchorPx = null)
     {
         _source = source;
         _openOfficialUsage = openOfficialUsage;
         _openSettings = openSettings;
-        _anchorPx = System.Windows.Forms.Cursor.Position; // physical pixels (process is per-monitor DPI aware)
+        _overlayAnchorPx = anchorPx;
+        _anchorPx = anchorPx is { } a
+            ? new System.Drawing.Point((int)(a.Left + a.Width / 2), (int)(a.Top + a.Height / 2))
+            : System.Windows.Forms.Cursor.Position; // physical pixels (process is per-monitor DPI aware)
 
         InitializeComponent();
         SettingsLinkHost.Visibility = openSettings is null ? Visibility.Collapsed : Visibility.Visible;
@@ -126,7 +134,19 @@ public partial class UsagePopup : Window
     }
 
     /// <summary>
-    /// Puts the popup's bottom-right corner at the cursor, clamped to the work area of the screen
+    /// Top-left corner (physical pixels) for a popup of <paramref name="widthPx"/>×<paramref name="heightPx"/> whose
+    /// bottom-left corner sits at the anchor's top-left, kept inside <paramref name="workPx"/> (which excludes the
+    /// taskbar, so the popup never covers it).
+    /// </summary>
+    internal static System.Windows.Point AnchoredTopLeft(Rect anchorPx, Rect workPx, double widthPx, double heightPx)
+    {
+        var left = Math.Clamp(anchorPx.Left, workPx.Left, Math.Max(workPx.Left, workPx.Right - widthPx));
+        var top = Math.Clamp(anchorPx.Top - heightPx, workPx.Top, Math.Max(workPx.Top, workPx.Bottom - heightPx));
+        return new System.Windows.Point(left, top);
+    }
+
+    /// <summary>
+    /// With an overlay anchor, see <see cref="AnchoredTopLeft"/>. Otherwise puts the popup's bottom-right corner at the cursor, clamped to the work area of the screen
     /// under the cursor. Screen coordinates are physical pixels; they are converted to this window's
     /// DIPs with its current DPI (re-run on DpiChanged when the window lands on another monitor).
     /// </summary>
@@ -145,6 +165,17 @@ public partial class UsagePopup : Window
 
             var width = ActualWidth > 0 ? ActualWidth : Width;
             var height = ActualHeight > 0 ? ActualHeight : DesiredSize.Height;
+
+            if (_overlayAnchorPx is { } overlay)
+            {
+                // Work in physical pixels, then convert this window's top-left back to DIPs.
+                var sizePx = target.TransformToDevice.Transform(new System.Windows.Point(width, height));
+                var topLeftPx = AnchoredTopLeft(overlay, new Rect(work.Left, work.Top, work.Width, work.Height), sizePx.X, sizePx.Y);
+                var topLeft = fromDevice.Transform(topLeftPx);
+                Left = topLeft.X;
+                Top = topLeft.Y;
+                return;
+            }
 
             var minLeft = workTopLeft.X + ScreenMargin;
             var minTop = workTopLeft.Y + ScreenMargin;

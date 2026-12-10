@@ -10,6 +10,7 @@
     <AssemblyName>KhaiUSAGE</AssemblyName>
     <RootNamespace>KhaiUSAGE.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- WPF reads DPI awareness from the manifest; WinForms analyzer WFO0003 does not apply. -->

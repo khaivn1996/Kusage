@@ -7,6 +7,34 @@ namespace KhaiUSAGE.Tests;
 public class SettingsPresenterTests
 {
     [Theory]
+    [InlineData(OverlayReason.Shown, "Shown")]
+    [InlineData(OverlayReason.TurnedOff, "Hidden: turned off.")]
+    [InlineData(OverlayReason.WidgetsOn, "Hidden: the Widgets button is on. Turn it off in Taskbar settings.")]
+    [InlineData(OverlayReason.LeftAligned, "Hidden: the taskbar is left-aligned.")]
+    [InlineData(OverlayReason.AutoHide, "Hidden: taskbar auto-hide is on.")]
+    [InlineData(OverlayReason.NotEnoughRoom, "Hidden: not enough room left of the Start button.")]
+    [InlineData(OverlayReason.FullScreen, "Hidden: a full-screen app is running.")]
+    [InlineData(OverlayReason.NotAtBottom, "Hidden: the taskbar is not at the bottom.")]
+    [InlineData(OverlayReason.LayoutUnreadable, "Hidden: the taskbar layout couldn't be read (Windows 11 only).")]
+    [InlineData(OverlayReason.Error, "Hidden: the taskbar display hit an error (see crash.log). Restart KhaiUSAGE to try again.")]
+    public void OverlayReasonText_Exact(OverlayReason reason, string text) =>
+        Assert.Equal(text, SettingsPresenter.OverlayReasonText(reason));
+
+    [Theory]
+    [InlineData(OverlayReason.WidgetsOn, true)]
+    [InlineData(OverlayReason.LeftAligned, true)]
+    [InlineData(OverlayReason.AutoHide, true)]
+    [InlineData(OverlayReason.Shown, false)]
+    [InlineData(OverlayReason.TurnedOff, false)]
+    [InlineData(OverlayReason.NotEnoughRoom, false)]
+    [InlineData(OverlayReason.FullScreen, false)]
+    [InlineData(OverlayReason.NotAtBottom, false)]
+    [InlineData(OverlayReason.LayoutUnreadable, false)]
+    [InlineData(OverlayReason.Error, false)]
+    public void ShowOpenTaskbarSettings_OnlyWhenTheUserCanFixIt(OverlayReason reason, bool expected) =>
+        Assert.Equal(expected, SettingsPresenter.ShowOpenTaskbarSettings(reason));
+
+    [Theory]
     [InlineData(IntegrationState.NotConnected, "Not connected", "Connect", true, false)]
     [InlineData(IntegrationState.Connected, "Connected", "Connect", false, true)]
     [InlineData(IntegrationState.ConnectedElsewhere, "Connected to another KhaiUSAGE copy — reconnect", "Reconnect", true, true)]
@@ -171,4 +199,8 @@ public class SettingsPresenterTests
             Assert.Equal((false, false, false, false),
                 SettingsPresenter.ModButtons(new ModStatus(state, null, null, null), new SettingsRestrictions(true, true), busy: true));
     }
+
+    [Fact]
+    public void TaskbarPrimaryOnlyNote_Text() =>
+        Assert.Equal("Shown on the main display's taskbar only.", SettingsPresenter.TaskbarPrimaryOnlyNote);
 }

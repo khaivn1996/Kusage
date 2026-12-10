@@ -115,4 +115,23 @@ public class AppSettingsTests
     [Fact]
     public void Format_JoinsWithCommaSpace() =>
         Assert.Equal("80, 95, 100", Thresholds.Format([80, 95, 100]));
+
+    [Fact]
+    public void ShowOnTaskbar_DefaultsTrue_WhenMissingFromFile()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), "{ \"schemaVersion\": 1, \"theme\": \"dark\" }");
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.True(s.ShowOnTaskbar);
+        Assert.Equal(ThemePreference.Dark, s.Theme);
+    }
+
+    [Fact]
+    public void ShowOnTaskbar_False_RoundTrips()
+    {
+        using var dir = new TempDir();
+        var store = new AppSettingsStore(dir.Path);
+        store.Save(new AppSettings { ShowOnTaskbar = false });
+        Assert.False(store.Load().ShowOnTaskbar);
+    }
 }

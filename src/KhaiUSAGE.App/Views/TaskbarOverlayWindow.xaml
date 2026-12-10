@@ -1,0 +1,52 @@
+<Window x:Class="KhaiUSAGE.App.Views.TaskbarOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KhaiUSAGE overlay"
+        Width="172"
+        Height="48"
+        Left="0"
+        Top="0"
+        WindowStartupLocation="Manual"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        Focusable="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        FontSize="11">
+    <!-- Layout (DIP): left margin 8 is the window's own offset; width 172; height = taskbar height.
+         The near-transparent background (#01000000) makes the whole area hit-testable in a layered window. -->
+    <Border x:Name="HitArea" Background="#01000000" CornerRadius="4" Focusable="False">
+        <StackPanel VerticalAlignment="Center" Margin="6,0,6,0">
+            <Grid x:Name="Row0" Height="15">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Label0" Grid.Column="0" Text="5h" VerticalAlignment="Center" />
+                <Border x:Name="Track0" Grid.Column="1" Width="96" Height="6" CornerRadius="3" VerticalAlignment="Center">
+                    <Border x:Name="Fill0" Width="0" CornerRadius="3" HorizontalAlignment="Left" />
+                </Border>
+                <TextBlock x:Name="Value0" Grid.Column="2" Text="–" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <Grid x:Name="Row1" Height="15" Margin="0,2,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="96" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Label1" Grid.Column="0" Text="7d" VerticalAlignment="Center" />
+                <Border x:Name="Track1" Grid.Column="1" Width="96" Height="6" CornerRadius="3" VerticalAlignment="Center">
+                    <Border x:Name="Fill1" Width="0" CornerRadius="3" HorizontalAlignment="Left" />
+                </Border>
+                <TextBlock x:Name="Value1" Grid.Column="2" Text="–" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+        </StackPanel>
+    </Border>
+</Window>

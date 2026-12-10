@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Security;
 using System.Windows;
@@ -28,6 +29,7 @@ public partial class SettingsWindow : Window
     private bool _closed;
     private readonly Func<ResetDataOutcome> _resetData;
     private readonly SettingsRestrictions _restrictions;
+    private readonly IOverlayStatus? _overlay;
     private AppSettings _settings;
     private bool _loading;
 
@@ -41,7 +43,8 @@ public partial class SettingsWindow : Window
         ClaudeModInstaller modInstaller,
         string claudeSettingsPath,
         Func<ResetDataOutcome> resetData,
-        SettingsRestrictions restrictions)
+        SettingsRestrictions restrictions,
+        IOverlayStatus? overlay = null)
     {
         _settings = settings;
         _applySettings = applySettings;
@@ -50,6 +53,7 @@ public partial class SettingsWindow : Window
         _mod = modInstaller;
         _resetData = resetData;
         _restrictions = restrictions;
+        _overlay = overlay;
 
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -63,6 +67,7 @@ public partial class SettingsWindow : Window
             DisplayUsed.IsChecked = settings.Display == DisplayMode.Used;
             DisplayRemaining.IsChecked = settings.Display == DisplayMode.Remaining;
             NotificationsCheck.IsChecked = settings.NotificationsEnabled;
+            ShowOnTaskbarCheck.IsChecked = settings.ShowOnTaskbar;
             ThresholdsBox.Text = Thresholds.Format(settings.Thresholds);
             ThresholdsBox.IsEnabled = settings.NotificationsEnabled;
         }
@@ -78,6 +83,8 @@ public partial class SettingsWindow : Window
 
         RefreshExternalState();
         RefreshModStatus();
+        ShowOverlayState(_overlay?.State);
+        if (_overlay is not null) _overlay.StateChanged += OnOverlayStateChanged;
         Activated += (_, _) => Guarded(UnexpectedErrorText, "Settings.Activated", RefreshExternalState);
     }
 
@@ -183,6 +190,7 @@ public partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         _closed = true;
+        if (_overlay is not null) _overlay.StateChanged -= OnOverlayStateChanged;
         base.OnClosed(e);
     }
 
@@ -191,6 +199,34 @@ public partial class SettingsWindow : Window
         Guarded(UnexpectedErrorText, "Settings.Closing", CommitThresholds);
         base.OnClosing(e);
     }
+
+    // ---------------------------------------------------------------- taskbar
+
+    private void OnShowOnTaskbarClick(object sender, RoutedEventArgs e) =>
+        Guarded(UnexpectedErrorText, "Settings.ShowOnTaskbar", () =>
+        {
+            var enabled = ShowOnTaskbarCheck.IsChecked == true;
+            if (enabled != _settings.ShowOnTaskbar) Commit(_settings with { ShowOnTaskbar = enabled });
+        });
+
+    /// <summary>Raised on the UI thread by the controller; the controller isolates a throwing handler, Guarded also logs it.</summary>
+    private void OnOverlayStateChanged(OverlayState state) =>
+        Guarded(UnexpectedErrorText, "Settings.OverlayState", () =>
+        {
+            if (!_closed) ShowOverlayState(state);
+        });
+
+    private void ShowOverlayState(OverlayState? state)
+    {
+        ShowLine(OverlayStatusText, state is { } s ? SettingsPresenter.OverlayReasonText(s.Reason) : null);
+        OpenTaskbarSettingsPanel.Visibility = state is { } t && SettingsPresenter.ShowOpenTaskbarSettings(t.Reason)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void OnOpenTaskbarSettingsClick(object sender, RoutedEventArgs e) =>
+        Guarded(UnexpectedErrorText, "Settings.OpenTaskbarSettings", () =>
+            Process.Start(new ProcessStartInfo("ms-settings:taskbar") { UseShellExecute = true }));
 
     // ---------------------------------------------------------------- start with Windows
 

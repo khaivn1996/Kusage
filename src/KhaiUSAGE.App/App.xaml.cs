@@ -35,6 +35,7 @@ public partial class App : System.Windows.Application
     private ThemeManager? _theme;
     private SnapshotMonitor? _monitor;
     private TrayIconHost? _tray;
+    private OverlayController? _overlay;
     private DispatcherTimer? _reevaluateTimer;
     private NotifyStateStore? _notifyStore;
     private NotifyState _notifyState = NotifyState.Empty;
@@ -109,8 +110,8 @@ public partial class App : System.Windows.Application
         // Tray callbacks are posted, not run inside the WinForms click handler: exceptions then follow the
         // dispatcher's policy, and Exit does not dispose the context menu from inside its own click handler.
         _tray = new TrayIconHost();
-        _tray.ToggleRequested += () => RunOnUi(TogglePopup);
-        _tray.OpenRequested += () => RunOnUi(ShowPopup);
+        _tray.ToggleRequested += () => RunOnUi(() => TogglePopup());
+        _tray.OpenRequested += () => RunOnUi(() => ShowPopup());
         _tray.SettingsRequested += () => RunOnUi(ShowSettings);
         _tray.OfficialUsageRequested += () => RunOnUi(OpenOfficialUsage);
         _tray.ExitRequested += RequestExit;
@@ -122,9 +123,43 @@ public partial class App : System.Windows.Application
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.TimeChanged += OnTimeChanged;
 
-        _instance.ListenForShowRequests(() => RunOnUi(ShowPopup));
+        _instance.ListenForShowRequests(() => RunOnUi(() => ShowPopup()));
+
+        // After the tray icon exists: the overlay is optional and the tray stays the fallback.
+        StartOverlay();
 
         UpdateAll();
+    }
+
+    /// <summary>
+    /// Creates the taskbar overlay (its window exists, hidden, even when the setting is off, so it hears
+    /// TaskbarCreated). A failure here is logged and leaves the app running with the tray icon only.
+    /// </summary>
+    private void StartOverlay()
+    {
+        try
+        {
+            var debugStatePath = AppPaths.IsDataDirectoryOverridden
+                ? Path.Combine(AppPaths.DataDirectory, OverlayController.DebugStateFileName)
+                : null;
+            _overlay = new OverlayController(
+                new TaskbarProbe(),
+                () => _settings.ShowOnTaskbar,
+                onClick: anchor => RunOnUi(() => TogglePopup(anchor)),
+                onOpen: () => RunOnUi(() => ShowPopup(_overlay?.State.BoundsPx)),
+                onSettings: () => RunOnUi(ShowSettings),
+                onOfficialUsage: () => RunOnUi(OpenOfficialUsage),
+                onExit: RequestExit,
+                logError: LogCrash,
+                debugStatePath: debugStatePath);
+            _overlay.Start();
+        }
+        catch (Exception ex)
+        {
+            LogCrash(ex, "Taskbar overlay startup");
+            try { _overlay?.Dispose(); } catch (Exception disposeError) { LogCrash(disposeError, "Taskbar overlay startup cleanup"); }
+            _overlay = null;
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -156,6 +191,7 @@ public partial class App : System.Windows.Application
         var fiveHour = QuotaPresenter.Present(snapshot?.FiveHour, _settings.Display, now, tz);
         var sevenDay = QuotaPresenter.Present(snapshot?.SevenDay, _settings.Display, now, tz);
         _tray.Update(fiveHour, sevenDay, _settings.Display);
+        _overlay?.Update(OverlayPresenter.Rows(fiveHour, sevenDay), TrayIconRenderer.Tooltip(fiveHour, sevenDay, _settings.Display));
         _popup?.Refresh();
 
         EvaluateNotifications(snapshot, now, tz);
@@ -195,7 +231,8 @@ public partial class App : System.Windows.Application
     private PopupData CurrentPopupData() =>
         new(_monitor?.Current, _monitor?.LastReadErrorUtc, _settings.Display);
 
-    private void ShowPopup()
+    /// <param name="anchorPx">Taskbar overlay bounds (physical pixels) to open above; null opens at the cursor.</param>
+    private void ShowPopup(Rect? anchorPx = null)
     {
         if (_shuttingDown) return;
         if (_popup is not null)
@@ -204,7 +241,7 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        var popup = new UsagePopup(CurrentPopupData, OpenOfficialUsage, openSettings: ShowSettings);
+        var popup = new UsagePopup(CurrentPopupData, OpenOfficialUsage, openSettings: ShowSettings, anchorPx: anchorPx);
         popup.Closed += (_, _) =>
         {
             if (ReferenceEquals(_popup, popup)) _popup = null;
@@ -215,7 +252,7 @@ public partial class App : System.Windows.Application
         popup.Activate();
     }
 
-    private void TogglePopup()
+    private void TogglePopup(Rect? anchorPx = null)
     {
         if (_popup is not null)
         {
@@ -224,7 +261,7 @@ public partial class App : System.Windows.Application
         }
 
         if (Environment.TickCount64 - _popupClosedAtMs < ReopenGuardMs) return;
-        ShowPopup();
+        ShowPopup(anchorPx);
     }
 
     /// <summary>Opens the Settings window, or brings the open one to the front (single instance).</summary>
@@ -245,7 +282,9 @@ public partial class App : System.Windows.Application
             ClaudeCliLocator.Find(ClaudeCliLocator.LookupOnPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
             AppPaths.ModMarketplaceDir);
         var restrictions = SettingsPresenter.Restrictions(AppPaths.IsDataDirectoryOverridden, AppPaths.IsClaudeSettingsOverridden);
-        var window = new SettingsWindow(_settings, ApplySettings, new AutoStart(), claude, modInstaller, AppPaths.ClaudeSettingsPath, ResetData, restrictions);
+        // No controller = it failed to start (logged): Settings says so instead of showing no status at all.
+        IOverlayStatus overlayStatus = _overlay is not null ? _overlay : FailedOverlayStatus.Instance;
+        var window = new SettingsWindow(_settings, ApplySettings, new AutoStart(), claude, modInstaller, AppPaths.ClaudeSettingsPath, ResetData, restrictions, overlayStatus);
         window.Closed += (_, _) =>
         {
             if (ReferenceEquals(_settingsWindow, window)) _settingsWindow = null;
@@ -260,6 +299,7 @@ public partial class App : System.Windows.Application
     {
         _settings = next;
         _theme?.Apply(next.Theme);
+        _overlay?.SetEnabled(next.ShowOnTaskbar);
         UpdateAll();
 
         if (_settingsStore is null) return false;
@@ -362,8 +402,8 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>
-    /// Idempotent teardown: flag → hide tray icon → timers → windows → monitor → tray icon → theme/system events →
-    /// single-instance handles. The icon is hidden before anything that can throw, so a crash leaves no ghost icon.
+    /// Idempotent teardown: flag → hide tray icon → timers → taskbar overlay (thread, WinEvent hook, SystemEvents,
+    /// window) → windows → monitor → tray icon → theme/system events → single-instance handles. The icon is hidden before anything that can throw, so a crash leaves no ghost icon.
     /// </summary>
     private void Cleanup()
     {
@@ -383,6 +423,12 @@ public partial class App : System.Windows.Application
         _reevaluateTimer?.Stop();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.TimeChanged -= OnTimeChanged;
+
+        // Spec §5.8 says overlay before the tray icon: the icon is only *hidden* above (no ghost icon on a crash);
+        // the overlay is disposed here, before the tray is disposed below. Dispose never throws.
+        var overlay = _overlay;
+        _overlay = null;
+        overlay?.Dispose();
 
         _popup?.Dismiss();
         _popup = null;

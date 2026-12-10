@@ -30,6 +30,24 @@ public class WindowLifetimeTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TaskbarOverlayWindow_ClosedInstances_AreCollectable()
+    {
+        var (alive, growthKb) = RunOnSta(() => CycleWindows(() =>
+        {
+            var window = new TaskbarOverlayWindow();
+            window.SetRows(OverlayPresenter.Rows(
+                QuotaPresenter.Present(null, DisplayMode.Used, DateTimeOffset.UtcNow, TimeZoneInfo.Utc),
+                QuotaPresenter.Present(null, DisplayMode.Used, DateTimeOffset.UtcNow, TimeZoneInfo.Utc)));
+            window.SetToolTipText("KhaiUSAGE — 5h N/A · 7d N/A");
+            window.SetTaskbarTheme(light: false);
+            return window;
+        }));
+
+        output.WriteLine($"TaskbarOverlayWindow: alive after GC = {alive}/{Cycles}, managed growth = {growthKb} KB");
+        Assert.Equal(0, alive);
+    }
+
+    [Fact]
     public void SettingsWindow_ClosedInstances_AreCollectable()
     {
         using var dir = new TempDir();

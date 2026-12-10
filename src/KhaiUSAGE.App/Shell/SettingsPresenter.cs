@@ -57,6 +57,28 @@ public static class SettingsPresenter
         _ => new("settings.json can't be read or isn't valid JSON", "Connect", CanConnect: false, CanDisconnect: false),
     };
 
+    /// <summary>Spec §5.6: the overlay uses the primary monitor's taskbar only.</summary>
+    public const string TaskbarPrimaryOnlyNote = "Shown on the main display's taskbar only.";
+
+    /// <summary>Why the taskbar overlay is shown or hidden.</summary>
+    public static string OverlayReasonText(OverlayReason reason) => reason switch
+    {
+        OverlayReason.Shown => "Shown",
+        OverlayReason.TurnedOff => "Hidden: turned off.",
+        OverlayReason.WidgetsOn => "Hidden: the Widgets button is on. Turn it off in Taskbar settings.",
+        OverlayReason.LeftAligned => "Hidden: the taskbar is left-aligned.",
+        OverlayReason.AutoHide => "Hidden: taskbar auto-hide is on.",
+        OverlayReason.NotEnoughRoom => "Hidden: not enough room left of the Start button.",
+        OverlayReason.FullScreen => "Hidden: a full-screen app is running.",
+        OverlayReason.NotAtBottom => "Hidden: the taskbar is not at the bottom.",
+        OverlayReason.LayoutUnreadable => "Hidden: the taskbar layout couldn't be read (Windows 11 only).",
+        _ => "Hidden: the taskbar display hit an error (see crash.log). Restart KhaiUSAGE to try again.",
+    };
+
+    /// <summary>The "Open taskbar settings" button: only when the hidden reason is something the user fixes there.</summary>
+    public static bool ShowOpenTaskbarSettings(OverlayReason reason) =>
+        reason is OverlayReason.WidgetsOn or OverlayReason.LeftAligned or OverlayReason.AutoHide;
+
     /// <summary>One-line status of the Claude Code mod.</summary>
     public static string ModText(ModStatus status) => status.State switch
     {
