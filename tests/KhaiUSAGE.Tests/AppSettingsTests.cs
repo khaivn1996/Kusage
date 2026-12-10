@@ -127,6 +127,73 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public void Load_EmptyObject_ReturnsDefaults()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), "{}");
+        var s = new AppSettingsStore(dir.Path).Load();
+        var d = new AppSettings();
+        Assert.Equal(d.SchemaVersion, s.SchemaVersion);
+        Assert.Equal(d.Theme, s.Theme);
+        Assert.Equal(d.Display, s.Display);
+        Assert.Equal(d.NotificationsEnabled, s.NotificationsEnabled);
+        Assert.Equal(d.Thresholds, s.Thresholds);
+        Assert.Equal(d.ShowOnTaskbar, s.ShowOnTaskbar);
+    }
+
+    [Theory]
+    [InlineData("theme")]
+    [InlineData("display")]
+    [InlineData("notificationsEnabled")]
+    [InlineData("thresholds")]
+    [InlineData("showOnTaskbar")]
+    public void Load_MissingKey_UsesDefault(string missing)
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["theme"] = "\"dark\"",
+            ["display"] = "\"remaining\"",
+            ["notificationsEnabled"] = "false",
+            ["thresholds"] = "[70,90]",
+            ["showOnTaskbar"] = "false",
+        };
+        fields.Remove(missing);
+        var json = "{\"schemaVersion\":1," + string.Join(",", fields.Select(kv => $"\"{kv.Key}\":{kv.Value}")) + "}";
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"), json);
+
+        var s = new AppSettingsStore(dir.Path).Load();
+        var d = new AppSettings();
+        Assert.Equal(missing == "theme" ? d.Theme : ThemePreference.Dark, s.Theme);
+        Assert.Equal(missing == "display" ? d.Display : DisplayMode.Remaining, s.Display);
+        Assert.Equal(missing == "notificationsEnabled" ? d.NotificationsEnabled : false, s.NotificationsEnabled);
+        Assert.Equal(missing == "thresholds" ? d.Thresholds : new[] { 70, 90 }, s.Thresholds);
+        Assert.Equal(missing == "showOnTaskbar" ? d.ShowOnTaskbar : false, s.ShowOnTaskbar);
+    }
+
+    [Fact]
+    public void Load_UnknownKeys_Ignored()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"),
+            "{\"schemaVersion\":1,\"theme\":\"dark\",\"futureKey\":{\"a\":1},\"another\":[1,2]}");
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(ThemePreference.Dark, s.Theme);
+        Assert.True(s.NotificationsEnabled);
+    }
+
+    [Fact]
+    public void Load_NullThresholds_UsesDefault()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(Path.Combine(dir.Path, "settings.json"),
+            "{\"schemaVersion\":1,\"theme\":\"dark\",\"thresholds\":null}");
+        var s = new AppSettingsStore(dir.Path).Load();
+        Assert.Equal(DefaultThresholds, s.Thresholds);
+        Assert.Equal(ThemePreference.Dark, s.Theme);
+    }
+
+    [Fact]
     public void ShowOnTaskbar_False_RoundTrips()
     {
         using var dir = new TempDir();

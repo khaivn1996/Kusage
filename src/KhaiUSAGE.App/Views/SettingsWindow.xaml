@@ -164,6 +164,8 @@
                            Foreground="{DynamicResource SecondaryTextBrush}" />
             </StackPanel>
             <TextBlock x:Name="ResetResultText" Style="{StaticResource SecondaryText}" Visibility="Collapsed" Margin="0,8,0,0" />
+
+            <TextBlock x:Name="VersionText" Style="{StaticResource SecondaryText}" Margin="0,18,0,0" />
         </StackPanel>
     </ScrollViewer>
 </Window>

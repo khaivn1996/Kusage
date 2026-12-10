@@ -80,9 +80,12 @@ public static class SettingsPresenter
         reason is OverlayReason.WidgetsOn or OverlayReason.LeftAligned or OverlayReason.AutoHide;
 
     /// <summary>One-line status of the Claude Code mod.</summary>
-    public static string ModText(ModStatus status) => status.State switch
+    public static string ModText(ModStatus status, bool desktopBundled = false) =>
+        ModTextCore(status) + (desktopBundled && status.State != ModState.ClaudeNotFound ? " (bundled with Claude Desktop)" : "");
+
+    private static string ModTextCore(ModStatus status) => status.State switch
     {
-        ModState.ClaudeNotFound => "Claude Code CLI not found. Install it, then run these two commands in a terminal:",
+        ModState.ClaudeNotFound => "Claude Code not found. Open Claude Desktop → Code tab once (it downloads Claude Code), press Refresh, then press Install mod. Or install the Claude Code CLI and run these two commands in a terminal:",
         ModState.TooOld => $"Claude Code {status.ClaudeVersion} is too old; mods need 2.1.286 or later.",
         ModState.ModFilesMissing => "Mod files not found next to the app. Install the app with scripts/publish.ps1.",
         ModState.NotInstalled => "Not installed.",

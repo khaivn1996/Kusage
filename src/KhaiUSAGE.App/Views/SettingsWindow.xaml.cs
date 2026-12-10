@@ -57,6 +57,7 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height;
+        VersionText.Text = $"KhaiUSAGE {AppInfo.DisplayVersion}";
 
         _loading = true;
         try
@@ -343,7 +344,8 @@ public partial class SettingsWindow : Window
         {
             _modBusy = false;
             _modStatus = t.Result;
-            ModStatusText.Text = SettingsPresenter.ModText(t.Result);
+            ModStatusText.Text = SettingsPresenter.ModText(t.Result,
+                ClaudeCliLocator.IsDesktopBundled(_mod.ClaudePath, Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)));
             var notFound = t.Result.State == ModState.ClaudeNotFound;
             ModCommandsBox.Text = notFound ? SettingsPresenter.ClaudeNotFoundCommands(AppPaths.ModMarketplaceDir) : "";
             ModCommandsBox.Visibility = notFound ? Visibility.Visible : Visibility.Collapsed;

@@ -486,21 +486,21 @@ public class ClaudeModInstallerTests
     [Fact]
     public void Locator_PathHit()
     {
-        var r = ClaudeCliLocator.Find(n => n == "claude.exe" ? @"C:\tools\claude.exe" : null, @"C:\Users\X");
+        var r = ClaudeCliLocator.Find(n => n == "claude.exe" ? @"C:\tools\claude.exe" : null, @"C:\Users\X", null);
         Assert.Equal(@"C:\tools\claude.exe", r);
     }
 
     [Fact]
     public void Locator_CmdShim()
     {
-        var r = ClaudeCliLocator.Find(n => n == "claude.cmd" ? @"C:\npm\claude.cmd" : null, @"C:\Users\X");
+        var r = ClaudeCliLocator.Find(n => n == "claude.cmd" ? @"C:\npm\claude.cmd" : null, @"C:\Users\X", null);
         Assert.Equal(@"C:\npm\claude.cmd", r);
     }
 
     [Fact]
     public void Locator_ExePreferredOverCmd()
     {
-        var r = ClaudeCliLocator.Find(n => n == "claude.exe" ? @"C:\a\claude.exe" : @"C:\b\claude.cmd", @"C:\Users\X");
+        var r = ClaudeCliLocator.Find(n => n == "claude.exe" ? @"C:\a\claude.exe" : @"C:\b\claude.cmd", @"C:\Users\X", null);
         Assert.Equal(@"C:\a\claude.exe", r);
     }
 
@@ -512,21 +512,104 @@ public class ClaudeModInstallerTests
         Directory.CreateDirectory(bin);
         var exe = Path.Combine(bin, "claude.exe");
         File.WriteAllText(exe, "");
-        Assert.Equal(exe, ClaudeCliLocator.Find(_ => null, t.Path));
+        Assert.Equal(exe, ClaudeCliLocator.Find(_ => null, t.Path, null));
     }
 
     [Fact]
     public void Locator_None_ReturnsNull()
     {
         using var t = new TempDir();
-        Assert.Null(ClaudeCliLocator.Find(_ => null, t.Path));
+        Assert.Null(ClaudeCliLocator.Find(_ => null, t.Path, null));
     }
 
     [Fact]
     public void Locator_EmptyPathLookupResult_IsIgnored()
     {
         using var t = new TempDir();
-        Assert.Null(ClaudeCliLocator.Find(_ => "", t.Path));
+        Assert.Null(ClaudeCliLocator.Find(_ => "", t.Path, null));
+    }
+
+    // ---- Locator: Desktop-bundled Claude Code ----
+
+    private static string MakeExe(string root, params string[] parts)
+    {
+        var dir = Path.Combine([root, .. parts]);
+        Directory.CreateDirectory(dir);
+        var exe = Path.Combine(dir, "claude.exe");
+        File.WriteAllText(exe, "");
+        return exe;
+    }
+
+    [Fact]
+    public void Find_PrefersPathThenLocalBin()
+    {
+        using var t = new TempDir();
+        var local = MakeExe(t.Path, ".local", "bin");
+        var bundled = MakeExe(t.Path, "Claude", "claude-code", "2.1.341", "b");
+        Assert.Equal(@"C:\p\claude.exe", ClaudeCliLocator.Find(n => n == "claude.exe" ? @"C:\p\claude.exe" : null, t.Path, t.Path));
+        Assert.Equal(local, ClaudeCliLocator.Find(_ => null, t.Path, t.Path));
+        Assert.NotEqual(bundled, local);
+    }
+
+    [Fact]
+    public void Find_FallsBackToDesktopBundled_HighestVersion()
+    {
+        using var t = new TempDir();
+        MakeExe(t.Path, "Claude", "claude-code", "2.1.335", "a");
+        var expected = MakeExe(t.Path, "Claude", "claude-code", "2.1.341", "b");
+        MakeExe(t.Path, "Claude", "claude-code", "2.1.40", "c");
+        Assert.Equal(expected, ClaudeCliLocator.Find(_ => null, @"C:\nope", t.Path));
+    }
+
+    [Fact]
+    public void Find_SeveralHashFolders_TakesFirstOrdinalWithExe()
+    {
+        using var t = new TempDir();
+        Directory.CreateDirectory(Path.Combine(t.Path, "Claude", "claude-code", "2.1.341", "a-empty"));
+        var expected = MakeExe(t.Path, "Claude", "claude-code", "2.1.341", "b");
+        MakeExe(t.Path, "Claude", "claude-code", "2.1.341", "c");
+        Assert.Equal(expected, ClaudeCliLocator.Find(_ => null, @"C:\nope", t.Path));
+    }
+
+    [Fact]
+    public void Find_IgnoresUnparsableAndEmptyVersionFolders()
+    {
+        using var t = new TempDir();
+        MakeExe(t.Path, "Claude", "claude-code", "latest", "a");
+        Directory.CreateDirectory(Path.Combine(t.Path, "Claude", "claude-code", "2.1.999", "h"));
+        MakeExe(t.Path, "Claude", "claude-code", "x.y", "a");
+        var expected = MakeExe(t.Path, "Claude", "claude-code", "2.1.335", "a");
+        Assert.Equal(expected, ClaudeCliLocator.Find(_ => null, @"C:\nope", t.Path));
+    }
+
+    [Fact]
+    public void Find_NoCandidates_ReturnsNull()
+    {
+        using var t = new TempDir();
+        Directory.CreateDirectory(Path.Combine(t.Path, "Claude", "claude-code"));
+        Assert.Null(ClaudeCliLocator.Find(_ => null, t.Path, t.Path));
+        Assert.Null(ClaudeCliLocator.Find(_ => null, t.Path, @"C:\does\not\exist"));
+    }
+
+    [Fact]
+    public void IsDesktopBundled_TrueOnlyUnderClaudeCodeFolder()
+    {
+        const string roaming = @"C:\Users\X\AppData\Roaming";
+        Assert.True(ClaudeCliLocator.IsDesktopBundled(roaming + @"\Claude\claude-code\2.1.341\b\claude.exe", roaming));
+        Assert.False(ClaudeCliLocator.IsDesktopBundled(@"C:\Users\X\AppData\Local\AnthropicClaude\claude.exe", roaming));
+        Assert.False(ClaudeCliLocator.IsDesktopBundled(@"C:\Users\X\.local\bin\claude.exe", roaming));
+        Assert.False(ClaudeCliLocator.IsDesktopBundled(roaming + @"\Claude\claude-codeX\1.0\a\claude.exe", roaming));
+        Assert.False(ClaudeCliLocator.IsDesktopBundled(roaming + @"\Claude\claude-code\1.0\a\claude.exe", null));
+        Assert.False(ClaudeCliLocator.IsDesktopBundled(null, roaming));
+    }
+
+    [Fact]
+    public void ProcessCommandRunner_SetsQuietTrafficVariable()
+    {
+        var psi = ProcessCommandRunner.BuildStartInfo(@"C:\x\claude.exe", ["plugin", "list"]);
+        Assert.NotNull(psi);
+        Assert.Equal("1", psi!.Environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"]);
+        Assert.Equal(@"C:\x\claude.exe", psi.FileName);
     }
 
     // ---- ProcessCommandRunner (real processes, harmless commands only) ----

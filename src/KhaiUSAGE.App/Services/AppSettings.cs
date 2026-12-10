@@ -15,8 +15,18 @@ public sealed record AppSettings
     public DisplayMode Display { get; init; } = DisplayMode.Used;
     public bool NotificationsEnabled { get; init; } = true;
     public int[] Thresholds { get; init; } = [80, 95, 100];
-    // set (not init): the source-generated deserializer sets every init-only property, so a key missing from an older settings.json would become false.
-    public bool ShowOnTaskbar { get; set; } = true;
+    public bool ShowOnTaskbar { get; init; } = true;
+}
+
+/// <summary>On-disk shape: every key nullable so a missing key takes the app default instead of the CLR default.</summary>
+internal sealed record AppSettingsFile
+{
+    public int? SchemaVersion { get; init; }
+    public ThemePreference? Theme { get; init; }
+    public DisplayMode? Display { get; init; }
+    public bool? NotificationsEnabled { get; init; }
+    public int[]? Thresholds { get; init; }
+    public bool? ShowOnTaskbar { get; init; }
 }
 
 [JsonSourceGenerationOptions(
@@ -24,6 +34,7 @@ public sealed record AppSettings
     WriteIndented = true,
     UseStringEnumConverter = true)]
 [JsonSerializable(typeof(AppSettings))]
+[JsonSerializable(typeof(AppSettingsFile))]
 internal sealed partial class AppSettingsJsonContext : JsonSerializerContext;
 
 /// <summary>Persists user settings in settings.json with atomic writes.</summary>
@@ -39,13 +50,22 @@ public sealed class AppSettingsStore(string directory)
         try
         {
             using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var s = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings);
-            if (s is null || s.SchemaVersion != CurrentSchemaVersion
-                || !Enum.IsDefined(s.Theme) || !Enum.IsDefined(s.Display))
-                return new AppSettings();
+            var f = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettingsFile);
+            var d = new AppSettings();
+            if (f is null || (f.SchemaVersion ?? CurrentSchemaVersion) != CurrentSchemaVersion
+                || (f.Theme is { } th && !Enum.IsDefined(th)) || (f.Display is { } di && !Enum.IsDefined(di)))
+                return d;
 
-            var thresholds = s.Thresholds is { } t && Thresholds.TryNormalize(t, out var n) ? n : new AppSettings().Thresholds;
-            return s with { Thresholds = thresholds };
+            var thresholds = f.Thresholds is { } t && Thresholds.TryNormalize(t, out var n) ? n : d.Thresholds;
+            return new AppSettings
+            {
+                SchemaVersion = CurrentSchemaVersion,
+                Theme = f.Theme ?? d.Theme,
+                Display = f.Display ?? d.Display,
+                NotificationsEnabled = f.NotificationsEnabled ?? d.NotificationsEnabled,
+                Thresholds = thresholds,
+                ShowOnTaskbar = f.ShowOnTaskbar ?? d.ShowOnTaskbar,
+            };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {

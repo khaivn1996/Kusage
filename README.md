@@ -4,7 +4,54 @@
 
 Ứng dụng Windows 11 local-first hiển thị quota Claude Code (5 giờ / tuần). Không đăng nhập, không đọc token/cookie, không gửi network request, không telemetry.
 
-**Trạng thái:** Phase 2 — Tray app (WPF) + Collector + mod Claude Code `khaiusage-feed`. Đã nghiệm thu trên máy thật; xem [PHASE2-REPORT.md](PHASE2-REPORT.md).
+**Trạng thái:** v1.0.0 — tray app (WPF) + overlay taskbar + Collector + mod Claude Code `khaiusage-feed`, phát hành dạng zip portable qua GitHub Releases. Chưa ký số; xem [docs/SECURITY.md](docs/SECURITY.md) về giới hạn.
+
+## Cài đặt cho đồng nghiệp
+
+Yêu cầu: Windows 11 64-bit, không cần quyền Administrator, không cần cài .NET (zip đã kèm runtime). Muốn có số liệu cần Claude Code (CLI hoặc bản đi kèm Claude Desktop) từ **2.1.286** trở lên.
+
+1. Tải `KhaiUSAGE-<version>-win-x64.zip` và `SHA256SUMS.txt` từ trang Release: <https://github.com/khaivn1996/Kusage/releases> (ví dụ `KhaiUSAGE-1.0.0-win-x64.zip`). Chỉ dùng zip từ trang này.
+2. Kiểm SHA-256 của zip, rồi so với dòng tương ứng trong `SHA256SUMS.txt`:
+
+   ```powershell
+   Get-FileHash .\KhaiUSAGE-1.0.0-win-x64.zip -Algorithm SHA256
+   ```
+
+3. Chuột phải zip → **Extract All**. Đừng chạy từ bên trong cửa sổ xem zip.
+4. Bấm đúp `setup.cmd` trong thư mục đã giải nén. Nếu Windows hiện SmartScreen ("Windows protected your PC"): file chưa được ký số, bấm **More info → Run anyway** (chỉ khi hash ở bước 2 khớp). Đừng chọn "Run as administrator".
+5. Đọc kết quả trong cửa sổ setup, bấm Enter để đóng. Icon KhaiUSAGE nằm ở khay hệ thống (bấm mũi tên `^` nếu không thấy). Số liệu hiện sau lần dùng Claude Code kế tiếp.
+
+`setup.cmd` chạy `scripts\setup.ps1` bằng `powershell.exe -NoProfile -ExecutionPolicy Bypass` (chỉ cho tiến trình đó, không đổi policy của máy). Setup:
+
+- bỏ dấu "tải từ Internet" (`Unblock-File`) trên các file của gói, rồi chép `app\` vào `%LOCALAPPDATA%\Programs\KhaiUSAGE` cùng `uninstall.cmd` và `scripts\uninstall.ps1`;
+- tạo shortcut Start Menu `KhaiUSAGE` và `Uninstall KhaiUSAGE`;
+- chạy `KhaiUSAGE.exe --install` (có thể mất 1–2 phút): lần cài đầu thì cài mod `khaiusage-feed` vào Claude Code và bật Start with Windows (HKCU Run); ghi `install-marker.json` trong thư mục dữ liệu. Nếu lần trước chưa cài được mod (chưa có Claude Code, bản quá cũ, hoặc lỗi), lần chạy setup sau sẽ thử cài lại; mod mà bạn đã tự gỡ thì không cài lại;
+- không tự sửa `settings.json` của Claude Code; nếu còn `statusLine` KhaiUSAGE cũ, setup chỉ báo và bạn bấm Settings → Claude Code → **Disconnect**;
+- mở KhaiUSAGE.
+
+Tham số tuỳ chọn của `setup.cmd` (chuyển cho `setup.ps1`): `-InstallDir`, `-DataDir` (chế độ thử: không đụng mod, autostart, Start Menu), `-NoShortcuts`, `-NoLaunch`, `-NoPause`.
+
+Claude Code được tìm theo thứ tự: `PATH` → `%USERPROFILE%\.local\bin\claude.exe` → bản có version cao nhất trong `%APPDATA%\Claude\claude-code\` (đi kèm Claude Desktop). Nếu không có cái nào, setup báo "mod chưa nối": mở Claude Desktop → tab **Code** một lần (để Desktop tải Claude Code), rồi chạy lại `setup.cmd` hoặc mở KhaiUSAGE → Settings → Claude Code → **Install mod**. Sau khi mod được cài, mở phiên Claude Code mới (hoặc gõ `/reload-plugins`) để mod bắt đầu gửi số liệu.
+
+### Nâng cấp
+
+Tải zip bản mới, kiểm hash, giải nén, bấm đúp `setup.cmd`. Setup yêu cầu KhaiUSAGE đang chạy tự thoát (`--exit`), không kill. Cài đặt, dữ liệu và lựa chọn cũ được giữ: Start with Windows chỉ bật lại nếu trước đó đang bật; mod đã gỡ thì không cài lại, mod đang tắt (disabled) thì vẫn tắt.
+
+Mod không có bước "cập nhật" riêng: Claude Code đọc file mod ngay tại thư mục cài (`%LOCALAPPDATA%\Programs\KhaiUSAGE\mod`), nên khi setup chép file bản mới vào đó là mod đã được cập nhật. Mở phiên Claude Code mới (hoặc `/reload-plugins`) để dùng bản mới.
+
+Ngoại lệ: nâng cấp từ bản trước 1.0 (bản Phase 3, cài bằng `scripts\publish.ps1`, chưa có `install-marker.json`) được tính là **lần cài đầu**: setup bật Start with Windows và cài mod nếu chưa có. Nếu không muốn, tắt lại trong Settings sau khi cài. Nếu bản đang chạy là bản Phase 3 (chưa hiểu `--exit`), setup sẽ nhờ bạn chọn **Exit** ở menu tray rồi bấm Enter.
+
+### Gỡ cài đặt
+
+Start Menu → KhaiUSAGE → **Uninstall KhaiUSAGE** (hoặc bấm đúp `uninstall.cmd` trong `%LOCALAPPDATA%\Programs\KhaiUSAGE` hay trong thư mục zip). Uninstall chạy `KhaiUSAGE.exe --uninstall`: gỡ mod, ngắt `statusLine` KhaiUSAGE cũ nếu còn (có backup), tắt Start with Windows, rồi xoá shortcut và thư mục chương trình. Nếu bước gỡ mod hoặc ngắt `statusLine` bị lỗi, uninstall **giữ lại** thư mục chương trình và shortcut (Claude Code có thể vẫn trỏ vào đó) và báo lỗi: đóng Claude Code/Claude Desktop rồi chạy lại uninstall sau (chạy lại nhiều lần không sao); nếu vẫn lỗi, gỡ mod bằng tay: `claude plugin uninstall khaiusage-feed@khaiusage` và `claude plugin marketplace remove khaiusage`. Dữ liệu `%LOCALAPPDATA%\KhaiUSAGE` được **hỏi**: mặc định giữ; tham số `-RemoveData` hoặc `-KeepData` bỏ qua câu hỏi (cùng `-InstallDir`, `-DataDir`, `-NoShortcuts`, `-NoPause`).
+
+### Khắc phục sự cố
+
+- **Setup báo "mod chưa nối" / không có số liệu:** mở Claude Desktop → tab **Code** một lần, rồi chạy lại `setup.cmd` hoặc KhaiUSAGE → Settings → Claude Code → **Install mod**. Cần Claude Code ≥ 2.1.286. Sau đó mở phiên Claude Code mới hoặc chạy `/reload-plugins`. Icon hiện `–` (N/A) cho tới khi Claude Code gửi số liệu đầu tiên. Nếu admin chặn mod/hook, Settings hiện cảnh báo chính sách.
+- **Overlay không hiện:** xem mục "Overlay trên taskbar" ở trên. Lý do hiện tại nằm ở Settings → Taskbar. Nguyên nhân thường gặp: Widgets đang bật, taskbar căn trái hoặc tự ẩn, màn hình phụ.
+- **Setup không chạy / cửa sổ đóng ngay:** giải nén đủ zip rồi chạy lại `setup.cmd`; đừng chạy với quyền Administrator.
+- **Smart App Control (Windows 11):** nếu Smart App Control đang **On** (Windows Security → App & browser control → Smart App Control), Windows có thể chặn ứng dụng chưa ký số như KhaiUSAGE mà không có nút "Run anyway". Khi đó KhaiUSAGE không chạy được trừ khi tắt Smart App Control. Đó là quyết định của bạn: trên Windows 11, tắt Smart App Control thường không bật lại được nếu không cài lại/reset Windows. Xem hướng dẫn của Microsoft trước khi quyết định; tài liệu này không khuyên tắt.
+- **Log và dữ liệu:** thư mục `%LOCALAPPDATA%\KhaiUSAGE`; `crash.log` (và `crash.log.1`) ghi lỗi không lường trước. Chi tiết các file xem [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Báo lỗi: <https://github.com/khaivn1996/Kusage/issues> (đừng đính kèm `backups\` vì có thể chứa bí mật; xem [docs/SECURITY.md](docs/SECURITY.md)).
 
 ## Thành phần hiện có
 
@@ -77,9 +124,9 @@ dotnet build src/KhaiUSAGE.Collector -c Release
 
 Yêu cầu .NET 10 SDK. Test dùng dữ liệu synthetic, không chứa dữ liệu thật.
 
-## Cài đặt & tích hợp Claude Code
+## Cài đặt cho developer (build từ source)
 
-Yêu cầu .NET 10 Desktop Runtime (bản build framework-dependent) và không cần quyền admin. Mod cần **Claude Code ≥ 2.1.286** (Claude Code Desktop: kiểm tra bằng `/status`).
+Dành cho người build từ source; đồng nghiệp dùng mục "Cài đặt cho đồng nghiệp" ở trên. Yêu cầu .NET 10 Desktop Runtime (bản build framework-dependent) và không cần quyền admin. Mod cần **Claude Code ≥ 2.1.286** (Claude Code Desktop: kiểm tra bằng `/status`).
 
 1. Publish: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1` (`Bypass` chỉ áp dụng cho tiến trình này, không đổi policy của máy; chạy test, publish vào `%LOCALAPPDATA%\Programs\KhaiUSAGE` cùng thư mục `mod\` của mod, in SHA-256 của `KhaiUSAGE.exe` và `KhaiUSAGE.Collector.exe`). Có thể truyền `-Destination <thư mục>`. Script từ chối chạy nếu KhaiUSAGE đang chạy từ thư mục đích — thoát app từ menu tray trước. Sau khi publish, trong các phiên Claude Code đang mở chạy `/reload-plugins`.
 2. Chạy `KhaiUSAGE.exe` trong thư mục đó; icon xuất hiện ở khay hệ thống.
@@ -124,6 +171,9 @@ Muốn thử Collector mà không cài mod, tạo file settings tạm trỏ tớ
 
 ## Tài liệu
 
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — luồng dữ liệu, thành phần, thư mục dữ liệu, chế độ setup.
+- [docs/SECURITY.md](docs/SECURITY.md) — mô hình đe dọa, network, credential, supply chain.
+- [docs/TESTING.md](docs/TESTING.md) — test tự động, checklist thủ công, cách đo CPU/RAM.
 - [PHASE0-REPORT.md](PHASE0-REPORT.md) — xác minh nguồn dữ liệu trên Claude Team (GO).
 - [PHASE1-REPORT.md](PHASE1-REPORT.md) — báo cáo Collector.
 - [PHASE2-REPORT.md](PHASE2-REPORT.md) — báo cáo tray app và nghiệm thu thật.

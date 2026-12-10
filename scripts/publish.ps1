@@ -1,6 +1,10 @@
 # Publishes KhaiUSAGE (framework-dependent, win-x64) to a folder. No admin, no ExecutionPolicy changes.
-# Usage: powershell -File scripts\publish.ps1 [-Destination <folder>]
-param([string]$Destination = "$env:LOCALAPPDATA\Programs\KhaiUSAGE")
+# Usage: powershell -File scripts\publish.ps1 [-Destination <folder>] [-Force]
+#   -Force  also overwrite a self-contained install made by setup.cmd (otherwise refused)
+param(
+    [string]$Destination = "$env:LOCALAPPDATA\Programs\KhaiUSAGE",
+    [switch]$Force
+)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -27,6 +31,22 @@ if ($running.Count -gt 0) {
     Fail "KhaiUSAGE is running from $destFull (PID $($running[0].Id)). Exit it from the tray menu first."
 }
 
+# A self-contained install (setup.cmd from a release package) carries its own .NET runtime. Mirroring a
+# framework-dependent build over it would mix the two; it is upgraded with setup.cmd from a newer package instead.
+if ((Test-Path -LiteralPath $destFull) -and -not $Force) {
+    $selfContained = Test-Path -LiteralPath (Join-Path $destFull 'hostfxr.dll')
+    if (-not $selfContained) {
+        foreach ($config in @(Get-ChildItem -LiteralPath $destFull -Filter '*.runtimeconfig.json' -File -ErrorAction SilentlyContinue)) {
+            if ((Get-Content -LiteralPath $config.FullName -Raw) -match '"includedFrameworks"') { $selfContained = $true; break }
+        }
+    }
+    if ($selfContained) {
+        Fail ("$destFull holds a self-contained KhaiUSAGE install (made by setup.cmd from a release package). " +
+              "Upgrade it by running setup.cmd from a newer package (scripts\package.ps1 builds one), or pass -Destination " +
+              "<another folder>. Use -Force only if you really want to replace it with this framework-dependent build.")
+    }
+}
+
 Write-Host "== dotnet test =="
 dotnet test KhaiUSAGE.sln -c Release
 if ($LASTEXITCODE -ne 0) { Fail "dotnet test failed (exit $LASTEXITCODE)." }
@@ -42,18 +62,10 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
     Write-Host "WARNING: 'claude' CLI not found; skipping 'claude plugin test'." -ForegroundColor Yellow
 }
 
-Write-Host "== dotnet publish -> $destFull =="
-dotnet publish src/KhaiUSAGE.App -c Release -r win-x64 --self-contained false -o $destFull
-if ($LASTEXITCODE -ne 0) { Fail "dotnet publish failed (exit $LASTEXITCODE)." }
+# Same program folder as the release zip's app\ (framework-dependent here: the dev machine has the runtime).
+& (Join-Path $PSScriptRoot 'build-app.ps1') -Output $destFull
+if ($LASTEXITCODE -ne 0) { Fail "build-app.ps1 failed (exit $LASTEXITCODE)." }
 
-Write-Host "== mod -> $destFull\mod =="
-$modDest = Join-Path $destFull 'mod'
-# /MIR syncs in place (no delete-then-copy window in which the install has no mod) and purges stale files.
-robocopy $modSrc $modDest /MIR /XF *.test.ts *.test.tsx /XD node_modules /NFL /NDL /NJH /NJS /NP | Out-Null
-if ($LASTEXITCODE -ge 8) { Fail "Copying mod failed (robocopy exit $LASTEXITCODE)." }
-foreach ($rel in '.claude-plugin/marketplace.json', 'khaiusage-feed/hooks/register.ts') {
-    if (-not (Test-Path -LiteralPath (Join-Path $modDest $rel))) { Fail "mod\$rel missing from $modDest." }
-}
 $modVersion = (Get-Content -LiteralPath (Join-Path $pluginDir '.claude-plugin\plugin.json') -Raw | ConvertFrom-Json).version
 Write-Host "Mod khaiusage-feed version $modVersion"
 

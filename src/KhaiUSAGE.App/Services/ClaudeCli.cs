@@ -25,38 +25,9 @@ public sealed class ProcessCommandRunner : ICommandRunner
 
     public CommandResult Run(string fileName, IReadOnlyList<string> args, TimeSpan timeout)
     {
-        var psi = new ProcessStartInfo
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            // Not the app's folder: a project-scoped config must not be picked up from wherever the app was started.
-            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-        };
-
-        var ext = Path.GetExtension(fileName);
-        if (ext.Equals(".cmd", StringComparison.OrdinalIgnoreCase) || ext.Equals(".bat", StringComparison.OrdinalIgnoreCase))
-        {
-            // cmd.exe re-parses the line, so refuse anything it could interpret and quote every token.
-            var all = new List<string> { fileName };
-            all.AddRange(args);
-            foreach (var t in all)
-            {
-                if (t.IndexOfAny(CmdUnsafe) >= 0)
-                    return new CommandResult(-1, "", "Refused to run a .cmd shim: the path or an argument contains a character that cmd.exe would interpret.", TimedOut: false);
-            }
-            psi.FileName = "cmd.exe";
-            psi.Arguments = "/d /s /c \"" + string.Join(" ", all.Select(t => "\"" + t + "\"")) + "\"";
-        }
-        else
-        {
-            psi.FileName = fileName;
-            foreach (var a in args) psi.ArgumentList.Add(a);
-        }
+        var psi = BuildStartInfo(fileName, args);
+        if (psi is null)
+            return new CommandResult(-1, "", "Refused to run a .cmd shim: the path or an argument contains a character that cmd.exe would interpret.", TimedOut: false);
 
         try
         {
@@ -84,13 +55,55 @@ public sealed class ProcessCommandRunner : ICommandRunner
         }
     }
 
+    /// <summary>Builds the start info; null when a .cmd shim line would be unsafe for cmd.exe.</summary>
+    internal static ProcessStartInfo? BuildStartInfo(string fileName, IReadOnlyList<string> args)
+    {
+        var psi = new ProcessStartInfo
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            // Not the app's folder: a project-scoped config must not be picked up from wherever the app was started.
+            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+
+        var ext = Path.GetExtension(fileName);
+        if (ext.Equals(".cmd", StringComparison.OrdinalIgnoreCase) || ext.Equals(".bat", StringComparison.OrdinalIgnoreCase))
+        {
+            // cmd.exe re-parses the line, so refuse anything it could interpret and quote every token.
+            var all = new List<string> { fileName };
+            all.AddRange(args);
+            foreach (var t in all)
+            {
+                if (t.IndexOfAny(CmdUnsafe) >= 0)
+                    return null;
+            }
+            psi.FileName = "cmd.exe";
+            psi.Arguments = "/d /s /c \"" + string.Join(" ", all.Select(t => "\"" + t + "\"")) + "\"";
+        }
+        else
+        {
+            psi.FileName = fileName;
+            foreach (var a in args) psi.ArgumentList.Add(a);
+        }
+
+        // Quiet the child: no telemetry/update/etc. traffic from a background status query.
+        psi.Environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1";
+        return psi;
+    }
+
     private static string Drain(Task<string> t) => t.IsCompletedSuccessfully ? t.Result : "";
 }
 
 public static class ClaudeCliLocator
 {
+    /// <summary>Order: PATH, <c>~\.local\bin\claude.exe</c>, then the highest-version Claude Code bundled with Claude Desktop.</summary>
     /// <param name="pathLookup">Resolves a file name (e.g. "claude.exe") against PATH; returns the full path or null.</param>
-    public static string? Find(Func<string, string?> pathLookup, string userProfile)
+    public static string? Find(Func<string, string?> pathLookup, string userProfile, string? roamingAppData)
     {
         foreach (var name in new[] { "claude.exe", "claude.cmd" })
         {
@@ -103,6 +116,50 @@ public static class ClaudeCliLocator
             var native = Path.Combine(userProfile, ".local", "bin", "claude.exe");
             if (File.Exists(native)) return native;
         }
+        return FindDesktopBundled(roamingAppData);
+    }
+
+    /// <summary>The real PATH, user profile and roaming AppData.</summary>
+    public static string? FindDefault() => Find(
+        LookupOnPath,
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData));
+
+    /// <summary>True when the path is under <c>&lt;roaming&gt;\Claude\claude-code\</c> (Claude Code bundled with Claude Desktop).</summary>
+    public static bool IsDesktopBundled(string? claudePath, string? roamingAppData)
+    {
+        if (string.IsNullOrWhiteSpace(claudePath) || string.IsNullOrWhiteSpace(roamingAppData)) return false;
+        try
+        {
+            var root = Path.GetFullPath(Path.Combine(roamingAppData, "Claude", "claude-code"))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(claudePath).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
+        catch (NotSupportedException) { return false; }
+    }
+
+    private static string? FindDesktopBundled(string? roamingAppData)
+    {
+        if (string.IsNullOrWhiteSpace(roamingAppData)) return null;
+        try
+        {
+            var root = Path.Combine(roamingAppData, "Claude", "claude-code");
+            if (!Directory.Exists(root)) return null;
+            var versions = new List<(Version V, string Dir)>();
+            foreach (var d in Directory.EnumerateDirectories(root))
+                if (Version.TryParse(Path.GetFileName(d), out var v)) versions.Add((v, d));
+            foreach (var (_, dir) in versions.OrderByDescending(x => x.V))
+            {
+                var hashes = Directory.EnumerateDirectories(dir).OrderBy(h => h, StringComparer.Ordinal);
+                foreach (var h in hashes)
+                {
+                    var exe = Path.Combine(h, "claude.exe");
+                    if (File.Exists(exe)) return exe;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return null;
     }
 

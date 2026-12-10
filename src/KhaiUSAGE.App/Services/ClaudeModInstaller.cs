@@ -30,6 +30,9 @@ public sealed partial class ClaudeModInstaller(ICommandRunner runner, string? cl
 
     // ---- Status ----
 
+    /// <summary>The Claude Code executable in use (null when none was found).</summary>
+    public string? ClaudePath => claudePath;
+
     public ModStatus GetStatus()
     {
         var pre = Preflight(out var version);

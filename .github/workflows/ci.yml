@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore KhaiUSAGE.sln
+
+      - name: Build
+        run: dotnet build KhaiUSAGE.sln -c Release --no-restore -warnaserror
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          dotnet test KhaiUSAGE.sln -c Release --no-build --logger "trx" | Tee-Object -Variable testOutput
+          $code = $LASTEXITCODE
+          # Summary lines look like: "Passed!  - Failed: 0, Passed: 120, Skipped: 1, Total: 121"
+          $summary = @($testOutput | Where-Object { $_ -match '(Passed!|Failed!)\s+-\s+Failed:' })
+          Write-Host '== Test summary (passed/skipped counts) =='
+          $summary | ForEach-Object { Write-Host $_ }
+          if ($env:GITHUB_STEP_SUMMARY) {
+            "### Test summary`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            $summary | ForEach-Object { "- ``$($_.Trim())``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8 }
+            "Live taskbar/overlay tests have no taskbar on CI: they return early and count as passed (not skipped), so these numbers do not prove the overlay works; see docs/TESTING.md." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+          if ($code -ne 0) { exit $code }
+
+      - name: Vulnerable packages check
+        shell: pwsh
+        run: |
+          $out = dotnet list KhaiUSAGE.sln package --vulnerable --include-transitive | Out-String
+          Write-Host $out
+          if ($out -match 'has the following vulnerable packages') {
+            Write-Host '::error::Vulnerable packages found (see output above).'
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore

@@ -134,8 +134,15 @@ public class SettingsPresenterTests
         Assert.Equal("Couldn't read usage.json at 10:05", UsagePopup.ReadErrorLine(hasSnapshot: false, ErrorAt, Tz));
     }
 
+    [Fact]
+    public void ModText_DesktopBundled_AppendsSource()
+    {
+        var text = SettingsPresenter.ModText(new ModStatus(ModState.NotInstalled, null, null, null), desktopBundled: true);
+        Assert.Equal("Not installed. (bundled with Claude Desktop)", text);
+    }
+
     [Theory]
-    [InlineData(ModState.ClaudeNotFound, null, null, "Claude Code CLI not found. Install it, then run these two commands in a terminal:")]
+    [InlineData(ModState.ClaudeNotFound, null, null, "Claude Code not found. Open Claude Desktop → Code tab once (it downloads Claude Code), press Refresh, then press Install mod. Or install the Claude Code CLI and run these two commands in a terminal:")]
     [InlineData(ModState.TooOld, "2.1.100", null, "Claude Code 2.1.100 is too old; mods need 2.1.286 or later.")]
     [InlineData(ModState.ModFilesMissing, null, null, "Mod files not found next to the app. Install the app with scripts/publish.ps1.")]
     [InlineData(ModState.NotInstalled, null, null, "Not installed.")]

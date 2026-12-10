@@ -29,6 +29,12 @@ public partial class App : System.Windows.Application
     /// <summary>How long Reset data waits for the Collector's snapshot lock.</summary>
     private static readonly TimeSpan ResetLockTimeout = TimeSpan.FromSeconds(2);
 
+    /// <summary>How long <c>--exit</c> waits for the running instance to let go of its single-instance mutex.</summary>
+    private static readonly TimeSpan ExitRequestTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary><c>--exit</c> exit code when the running instance did not exit in time (1 = crash, 2 = a setup step failed).</summary>
+    private const int ExitTimedOutCode = 3;
+
     private SingleInstance? _instance;
     private AppSettings _settings = new();
     private AppSettingsStore? _settingsStore;
@@ -74,6 +80,23 @@ public partial class App : System.Windows.Application
     {
         var options = AppOptions.Parse(args);
         AppPaths.Configure(options);
+
+        // Headless modes: no tray, no windows, no overlay, no single-instance mutex. --exit wins over the setup modes,
+        // and --install over --uninstall (the less destructive one when both are given by mistake).
+        if (options.Exit)
+        {
+            _shuttingDown = true;
+            var exited = SingleInstance.RequestExit(SingleInstance.SuffixFor(options.DataDirectory), ExitRequestTimeout);
+            Shutdown(exited ? 0 : ExitTimedOutCode);
+            return;
+        }
+
+        if (options.Install || options.Uninstall)
+        {
+            _shuttingDown = true;
+            Shutdown(RunSetup(options));
+            return;
+        }
 
         _instance = SingleInstance.TryAcquire(SingleInstance.SuffixFor(options.DataDirectory));
         if (_instance is null)
@@ -124,11 +147,52 @@ public partial class App : System.Windows.Application
         SystemEvents.TimeChanged += OnTimeChanged;
 
         _instance.ListenForShowRequests(() => RunOnUi(() => ShowPopup()));
+        _instance.ListenForExitRequests(RequestExit);
 
         // After the tray icon exists: the overlay is optional and the tray stays the fallback.
         StartOverlay();
 
         UpdateAll();
+    }
+
+    /// <summary>
+    /// Runs <c>--install</c> or <c>--uninstall</c> against the real services and writes the JSON report to
+    /// <c>--result</c> (if given). Returns the exit code: the report's (0/2), or 1 after a crash (logged).
+    /// </summary>
+    private static int RunSetup(AppOptions options)
+    {
+        var action = options.Install ? "install" : "uninstall";
+        try
+        {
+            var mode = SetupRunner.ModeFor(
+                AppPaths.IsDataDirectoryOverridden,
+                AppPaths.IsClaudeSettingsOverridden || options.ClaudeSettingsPath is not null);
+            var mod = new ModOps(new ClaudeModInstaller(
+                new ProcessCommandRunner(),
+                ClaudeCliLocator.FindDefault(),
+                AppPaths.ModMarketplaceDir));
+            var statusLine = new StatusLineOps(
+                new ClaudeIntegration(AppPaths.ClaudeSettingsPath, AppPaths.CollectorExe, AppPaths.BackupDirectory));
+            var runner = new SetupRunner(
+                mod,
+                new AutoStartOps(new AutoStart()),
+                statusLine,
+                Path.Combine(AppPaths.DataDirectory, SetupRunner.MarkerFileName),
+                AppPaths.AppExe,
+                mode.TestMode,
+                () => DateTimeOffset.Now,
+                mode.StatusLineWritable,
+                mode.MarkerWritable);
+
+            var report = options.Install ? runner.Install() : runner.Uninstall();
+            if (options.ResultPath is { } resultPath) SetupReportJson.Write(resultPath, report);
+            return report.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            LogCrash(ex, "Setup (--" + action + ")");
+            return 1;
+        }
     }
 
     /// <summary>
@@ -279,7 +343,7 @@ public partial class App : System.Windows.Application
         var claude = new ClaudeIntegration(AppPaths.ClaudeSettingsPath, AppPaths.CollectorExe, AppPaths.BackupDirectory);
         var modInstaller = new ClaudeModInstaller(
             new ProcessCommandRunner(),
-            ClaudeCliLocator.Find(ClaudeCliLocator.LookupOnPath, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+            ClaudeCliLocator.FindDefault(),
             AppPaths.ModMarketplaceDir);
         var restrictions = SettingsPresenter.Restrictions(AppPaths.IsDataDirectoryOverridden, AppPaths.IsClaudeSettingsOverridden);
         // No controller = it failed to start (logged): Settings says so instead of showing no status at all.
