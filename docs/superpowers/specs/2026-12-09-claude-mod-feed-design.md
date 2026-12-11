@@ -1,7 +1,7 @@
 # KhaiUSAGE — Claude Code mod as the quota source — Design
 
 - **Ngày:** 09/12/2026 · **Trạng thái:** chủ dự án đã duyệt (09/12/2026)
-- **Liên quan:** Phase 2 (`f6fe17b`), [PHASE2-REPORT.md](../../../PHASE2-REPORT.md) §5.3, spec Phase 2 (`2026-12-09-phase2-tray-app-design.md`)
+- **Liên quan:** Phase 2 (`f6fe17b`), [PHASE2-REPORT.md](../../reports/PHASE2-REPORT.md) §5.3, spec Phase 2 (`2026-12-09-phase2-tray-app-design.md`)
 
 ## 1. Intent
 

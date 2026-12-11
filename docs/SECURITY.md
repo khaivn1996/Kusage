@@ -42,7 +42,7 @@ Lưu ý `backups\`: mỗi file là bản sao đầy đủ `settings.json` của 
 
 ## Sai lệch đã được chấp nhận: RAM
 
-Ngân sách `docs/PLAN.md` §9 đặt RAM idle ≤ 60 MB. Bản WPF đo được khoảng 250 MB working set / 146 MB private khi overlay đang hiện (`PHASE3-REPORT.md` §5). Chủ dự án quyết định giữ WPF, nên đây là sai lệch được chấp nhận, không phải lỗi bảo mật. CPU và network nằm trong ngân sách.
+Ngân sách `docs/PLAN.md` §9 đặt RAM idle ≤ 60 MB. Bản WPF đo được khoảng 250 MB working set / 146 MB private khi overlay đang hiện ([PHASE3-REPORT.md](reports/PHASE3-REPORT.md) §5). Chủ dự án quyết định giữ WPF, nên đây là sai lệch được chấp nhận, không phải lỗi bảo mật. CPU và network nằm trong ngân sách.
 
 ## Tự kiểm chứng
 

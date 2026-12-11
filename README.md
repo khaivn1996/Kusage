@@ -174,9 +174,12 @@ Muốn thử Collector mà không cài mod, tạo file settings tạm trỏ tớ
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — luồng dữ liệu, thành phần, thư mục dữ liệu, chế độ setup.
 - [docs/SECURITY.md](docs/SECURITY.md) — mô hình đe dọa, network, credential, supply chain.
 - [docs/TESTING.md](docs/TESTING.md) — test tự động, checklist thủ công, cách đo CPU/RAM.
-- [PHASE0-REPORT.md](PHASE0-REPORT.md) — xác minh nguồn dữ liệu trên Claude Team (GO).
-- [PHASE1-REPORT.md](PHASE1-REPORT.md) — báo cáo Collector.
-- [PHASE2-REPORT.md](PHASE2-REPORT.md) — báo cáo tray app và nghiệm thu thật.
+- [docs/reports/](docs/reports/) — biên bản nghiệm thu từng phase:
+  - [PHASE0-REPORT.md](docs/reports/PHASE0-REPORT.md) — xác minh nguồn dữ liệu trên Claude Team (GO).
+  - [PHASE1-REPORT.md](docs/reports/PHASE1-REPORT.md) — báo cáo Collector.
+  - [PHASE2-REPORT.md](docs/reports/PHASE2-REPORT.md) — báo cáo tray app, mod feed và nghiệm thu thật.
+  - [PHASE3-REPORT.md](docs/reports/PHASE3-REPORT.md) — báo cáo overlay taskbar.
+  - [PHASE4-REPORT.md](docs/reports/PHASE4-REPORT.md) — đóng gói, CI, release, audit (v1.0.0).
 
 ## License
 

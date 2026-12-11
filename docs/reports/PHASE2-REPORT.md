@@ -9,7 +9,7 @@
 
 ## 1. Quy trình
 
-- **Thiết kế** (đã duyệt): [docs/superpowers/specs/2026-12-09-phase2-tray-app-design.md](docs/superpowers/specs/2026-12-09-phase2-tray-app-design.md). **Kế hoạch:** [docs/superpowers/plans/2026-12-09-phase2-tray-app.md](docs/superpowers/plans/2026-12-09-phase2-tray-app.md).
+- **Thiết kế** (đã duyệt): [docs/superpowers/specs/2026-12-09-phase2-tray-app-design.md](../superpowers/specs/2026-12-09-phase2-tray-app-design.md). **Kế hoạch:** [docs/superpowers/plans/2026-12-09-phase2-tray-app.md](../superpowers/plans/2026-12-09-phase2-tray-app.md).
 - **Triển khai:** gồm 10 task: 1–8, 4b (gộp phần ghi file atomic) và 9a. Mỗi task do một subagent riêng làm theo TDD, sau đó một reviewer độc lập kiểm tra cả spec lẫn chất lượng code. Ba task (5, 6, 9a) phải sửa 1 vòng.
 - **Review toàn bộ nhánh:** kết luận "With fixes", có 3 lỗi Important (lệnh `statusLine` bị vô hiệu dưới PowerShell, instance test sửa cấu hình thật, crash không để lại log). Cả 3 đã sửa và re-review đạt.
 - **Kết quả cuối:** **300/300 test pass**, Release build 0 warning. Con số này gồm các test viết thêm trong lúc nghiệm thu: thử lại khi file bị khóa, và kiểm tra window được GC thu hồi.
@@ -111,7 +111,7 @@ Xem mục 9.4 (trạng thái mới nhất, sau khi chuyển sang mod).
 
 ## 9. Bổ sung: nguồn dữ liệu bằng mod Claude Code (09/12/2026)
 
-Thiết kế: [docs/superpowers/specs/2026-12-09-claude-mod-feed-design.md](docs/superpowers/specs/2026-12-09-claude-mod-feed-design.md) · Kế hoạch: [docs/superpowers/plans/2026-12-09-claude-mod-feed.md](docs/superpowers/plans/2026-12-09-claude-mod-feed.md)
+Thiết kế: [docs/superpowers/specs/2026-12-09-claude-mod-feed-design.md](../superpowers/specs/2026-12-09-claude-mod-feed-design.md) · Kế hoạch: [docs/superpowers/plans/2026-12-09-claude-mod-feed.md](../superpowers/plans/2026-12-09-claude-mod-feed.md)
 
 ### 9.1. Vì sao
 
