@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using KhaiUSAGE.App.Services;
@@ -85,9 +86,21 @@ public class WindowLifetimeTests(ITestOutputHelper output)
             if (i == 4) baseline = FullCollect();
         }
 
+        // A closed window is legitimately reachable from its own in-flight background work (SettingsWindow's mod
+        // status read is a Task.Run that captures the window) until that work ends. On a busy ThreadPool (a 4-core
+        // CI runner, where xunit's blocking test bodies occupy the workers) that work can still be queued here, so
+        // keep collecting for a while. A real leak (static event, timer, ...) keeps the windows alive past the deadline.
         var after = FullCollect();
+        var deadline = Stopwatch.StartNew();
+        while (refs.Any(r => r.IsAlive) && deadline.Elapsed < InFlightWorkGrace)
+        {
+            Thread.Sleep(50);
+            after = FullCollect();
+        }
         return (refs.Count(r => r.IsAlive), (after - baseline) / 1024);
     }
+
+    private static readonly TimeSpan InFlightWorkGrace = TimeSpan.FromSeconds(15);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference OpenAndClose(Func<System.Windows.Window> create)

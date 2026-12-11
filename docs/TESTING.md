@@ -9,6 +9,7 @@ dotnet test KhaiUSAGE.sln -c Release
 - Yêu cầu .NET 10 SDK. Test dùng dữ liệu synthetic và thư mục tạm; không đụng cấu hình thật.
 - `ProcessEndToEndTests` chạy `KhaiUSAGE.Collector.exe` thật với `--data-dir` tạm.
 - `TaskbarProbeTests` và vài test overlay có phần "live" cần taskbar thật: khi không tìm thấy `Shell_TrayWnd` (như trên CI) test kết thúc sớm và vẫn được tính là pass, không phải skip. Vì vậy số "Passed" trên CI không chứng minh overlay chạy; phải nghiệm thu thủ công (bên dưới).
+- Runner CI (`windows-latest`) chỉ có 4 vCPU, nên ThreadPool của test host khởi đầu với 4 worker; xunit 2 chạy thân test trên chính các worker đó. `TestHostThreadPool.cs` nâng số worker tối thiểu để test không phụ thuộc số core. Muốn thử điều kiện giống CI trên máy nhiều core: đặt `$env:DOTNET_PROCESSOR_COUNT='4'` rồi chạy `dotnet test` vài lần.
 - Mod: `claude plugin validate mod\khaiusage-feed` và `claude plugin test mod\khaiusage-feed` cần Claude Code CLI nên **không chạy trên CI**. `scripts\package.ps1` và `scripts\publish.ps1` chạy `claude plugin test` nếu thấy `claude` trong `PATH`, cảnh báo và bỏ qua nếu không. Chạy tay trước mỗi release.
 
 ## CI (`.github/workflows`)

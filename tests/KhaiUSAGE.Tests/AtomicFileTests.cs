@@ -92,10 +92,25 @@ public class AtomicFileTests
         var target = Path.Combine(dir.Path, "a.json");
         File.WriteAllText(target, "old");
         var reader = OpenWithoutDeleteShare(target);
-        _ = Task.Run(async () => { await Task.Delay(250); reader.Dispose(); });
+        var attempts = 0;
+        Thread? releaser = null;
 
-        Assert.True(AtomicFile.Write(target, s => Put(s, "new")));
+        // The reader is still open at the first commit attempt and leaves 250 ms after it, well inside the retry
+        // budget. A dedicated thread, not Task.Run/Task.Delay: on a busy ThreadPool (4-core CI runner) the pool
+        // could release the reader seconds late, which is the "never releases" case tested below, not this one.
+        var committed = AtomicFile.Write(target, s => Put(s, "new"), beforeCommit: () =>
+        {
+            if (++attempts == 1)
+            {
+                releaser = new Thread(() => { Thread.Sleep(250); reader.Dispose(); }) { IsBackground = true };
+                releaser.Start();
+            }
+            return true;
+        });
+        releaser!.Join();
 
+        Assert.True(committed);
+        Assert.True(attempts > 1, "the first commit attempt should have hit the reader's lock and been retried");
         Assert.Equal("new", File.ReadAllText(target));
         Assert.Empty(Directory.GetFiles(dir.Path, "*.tmp"));
     }

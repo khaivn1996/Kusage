@@ -35,8 +35,8 @@ public sealed class ProcessCommandRunner : ICommandRunner
             process.Start();
             try { process.StandardInput.Close(); } catch (IOException) { }
 
-            var stdout = process.StandardOutput.ReadToEndAsync();
-            var stderr = process.StandardError.ReadToEndAsync();
+            var stdout = ReadToEndOnOwnThread(process.StandardOutput, "KhaiUSAGE stdout reader");
+            var stderr = ReadToEndOnOwnThread(process.StandardError, "KhaiUSAGE stderr reader");
 
             if (!process.WaitForExit(timeout))
             {
@@ -94,6 +94,26 @@ public sealed class ProcessCommandRunner : ICommandRunner
         // Quiet the child: no telemetry/update/etc. traffic from a background status query.
         psi.Environment["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1";
         return psi;
+    }
+
+    /// <summary>
+    /// Reads a redirected pipe to the end on a dedicated background thread, not the ThreadPool. The pipes are
+    /// synchronous, so a read holds its thread until EOF: on the pool that is two workers per command (for as long
+    /// as a detached grandchild keeps the pipe open), and when the pool is busy the read may not even start before
+    /// <see cref="PipeDrainTimeout"/> expires, which returned empty output for a command that had succeeded.
+    /// </summary>
+    private static Task<string> ReadToEndOnOwnThread(StreamReader reader, string name)
+    {
+        var result = new TaskCompletionSource<string>();
+        var thread = new Thread(() =>
+        {
+            try { result.TrySetResult(reader.ReadToEnd()); }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException) { result.TrySetResult(""); } // pipe closed under us
+            catch (Exception ex) { result.TrySetException(ex); }
+        })
+        { IsBackground = true, Name = name };
+        thread.Start();
+        return result.Task;
     }
 
     private static string Drain(Task<string> t) => t.IsCompletedSuccessfully ? t.Result : "";
