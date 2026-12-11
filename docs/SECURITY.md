@@ -54,4 +54,4 @@ Ngân sách `docs/PLAN.md` §9 đặt RAM idle ≤ 60 MB. Bản WPF đo được
 
 Dùng tính năng báo lỗ hổng riêng tư của GitHub trên repo: tab **Security** → **Report a vulnerability** (<https://github.com/khaivn1996/Kusage/security/advisories/new>). Đừng đăng công khai chi tiết lỗ hổng trên issue tracker; khi báo đừng đính kèm `backups\` hay `usage.json` thật.
 
-> **Ghi chú cho chủ dự án:** nút "Report a vulnerability" chỉ xuất hiện khi private vulnerability reporting được bật trong Settings → Code security (Advanced Security) → **Private vulnerability reporting** → Enable. Tài liệu này không khẳng định tính năng đã được bật; hãy bật trước khi phát hành 1.0.0. Nếu chưa bật, người báo chỉ còn cách liên hệ trực tiếp chủ dự án.
+> **Ghi chú cho chủ dự án:** nút "Report a vulnerability" chỉ xuất hiện khi private vulnerability reporting được bật trong Settings → Code security (Advanced Security) → **Private vulnerability reporting** → Enable. Tài liệu này không khẳng định tính năng đã được bật; hãy bật để kênh báo lỗi này hoạt động. Nếu chưa bật, người báo chỉ còn cách liên hệ trực tiếp chủ dự án.

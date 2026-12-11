@@ -60,4 +60,4 @@ Luồng cài đặt: `setup.cmd` → `scripts\setup.ps1` (chép `app\`, shortcut
 - **Mod thay statusLine** làm nguồn quota: không ghi đè `statusLine` của người dùng, chạy từ mọi phiên Claude Code. statusLine cũ chỉ còn để Disconnect.
 - **Overlay dùng API công khai** (`SHAppBarMessage`, `GetWindowRect`, WinEvent, UI Automation chỉ đọc), cửa sổ riêng không lấy focus; tự ẩn khi không an toàn thay vì chèn vào Explorer.
 - **Setup mỏng, app tự làm** để dùng lại logic đã có test; self-contained win-x64 để đồng nghiệp không cần cài .NET.
-- **Version** một chỗ: `Directory.Build.props` (`1.0.0`); commit được SDK nối vào `InformationalVersion`, hiển thị trong Settings.
+- **Version** một chỗ: `Directory.Build.props` (`1.0.1`); commit được SDK nối vào `InformationalVersion`, hiển thị trong Settings.

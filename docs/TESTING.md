@@ -22,7 +22,7 @@ dotnet test KhaiUSAGE.sln -c Release
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 [-OutDir dist] [-SkipTests]
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-notes.ps1 -DistDir dist   # ghi dist\release-notes.md
-Get-FileHash .\dist\KhaiUSAGE-1.0.0-win-x64.zip -Algorithm SHA256   # so với dist\SHA256SUMS.txt
+Get-FileHash .\dist\KhaiUSAGE-1.0.1-win-x64.zip -Algorithm SHA256   # so với dist\SHA256SUMS.txt
 ```
 
 `release-notes.md` nằm trong `dist\` (đã git-ignore), để file thừa không làm `BUILDINFO.txt` của lần đóng gói sau ghi `Dirty: true`.

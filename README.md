@@ -4,17 +4,17 @@
 
 Ứng dụng Windows 11 local-first hiển thị quota Claude Code (5 giờ / tuần). Không đăng nhập, không đọc token/cookie, không gửi network request, không telemetry.
 
-**Trạng thái:** v1.0.0 — tray app (WPF) + overlay taskbar + Collector + mod Claude Code `khaiusage-feed`, phát hành dạng zip portable qua GitHub Releases. Chưa ký số; xem [docs/SECURITY.md](docs/SECURITY.md) về giới hạn.
+**Trạng thái:** v1.0.1 — tray app (WPF) + overlay taskbar + Collector + mod Claude Code `khaiusage-feed`, phát hành dạng zip portable qua GitHub Releases. Chưa ký số; xem [docs/SECURITY.md](docs/SECURITY.md) về giới hạn.
 
 ## Cài đặt cho đồng nghiệp
 
 Yêu cầu: Windows 11 64-bit, không cần quyền Administrator, không cần cài .NET (zip đã kèm runtime). Muốn có số liệu cần Claude Code (CLI hoặc bản đi kèm Claude Desktop) từ **2.1.286** trở lên.
 
-1. Tải `KhaiUSAGE-<version>-win-x64.zip` và `SHA256SUMS.txt` từ trang Release: <https://github.com/khaivn1996/Kusage/releases> (ví dụ `KhaiUSAGE-1.0.0-win-x64.zip`). Chỉ dùng zip từ trang này.
+1. Tải `KhaiUSAGE-<version>-win-x64.zip` và `SHA256SUMS.txt` từ trang Release: <https://github.com/khaivn1996/Kusage/releases> (ví dụ `KhaiUSAGE-1.0.1-win-x64.zip`). Chỉ dùng zip từ trang này.
 2. Kiểm SHA-256 của zip, rồi so với dòng tương ứng trong `SHA256SUMS.txt`:
 
    ```powershell
-   Get-FileHash .\KhaiUSAGE-1.0.0-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\KhaiUSAGE-1.0.1-win-x64.zip -Algorithm SHA256
    ```
 
 3. Chuột phải zip → **Extract All**. Đừng chạy từ bên trong cửa sổ xem zip.
