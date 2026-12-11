@@ -37,7 +37,7 @@ Lưu ý `backups\`: mỗi file là bản sao đầy đủ `settings.json` của 
 
 - Dependency: NuGet ngoài SDK được kiểm tra bằng `dotnet list KhaiUSAGE.sln package --vulnerable --include-transitive` trong CI (fail nếu có lỗ hổng). Mod không có dependency runtime.
 - Release: tag `v*` → workflow `release.yml` kiểm tag khớp `<Version>` trong `Directory.Build.props`, chạy build/test, dựng zip + `SHA256SUMS.txt` + `BUILDINFO.txt` (version, commit, dirty) và tạo **draft** Release; chủ dự án tự Publish. Token chỉ có `contents: read`, riêng job release có `contents: write`.
-- Actions: các GitHub Actions (`actions/checkout` v4.4.0, `actions/setup-dotnet` v4.3.1, `actions/upload-artifact` v4.6.2) được **ghim theo commit SHA** đầy đủ (40 ký tự), kèm comment phiên bản (`uses: owner/repo@<sha> # vX.Y.Z`). Cập nhật: tra tag mới bằng `git ls-remote --tags https://github.com/<owner>/<repo>`, lấy SHA của commit (dòng `^{}` nếu là annotated tag), thay cả SHA lẫn comment phiên bản trong `ci.yml` và `release.yml`.
+- Actions: các GitHub Actions (`actions/checkout` v7.0.1, `actions/setup-dotnet` v6.1.0, `actions/upload-artifact` v7.0.2, đều chạy trên Node.js 24) được **ghim theo commit SHA** đầy đủ (40 ký tự), kèm comment phiên bản (`uses: owner/repo@<sha> # vX.Y.Z`). Cập nhật: tra tag mới bằng `git ls-remote --tags https://github.com/<owner>/<repo>`, lấy SHA của commit (dòng `^{}` nếu là annotated tag), thay cả SHA lẫn comment phiên bản trong `ci.yml` và `release.yml`.
 - Exe và zip **chưa ký số (Authenticode)** nên SmartScreen cảnh báo lần đầu. Người dùng kiểm SHA-256 của zip (`Get-FileHash ... -Algorithm SHA256`) với `SHA256SUMS.txt`; hash zip cũng nằm trong release notes. Hash này chỉ có ý nghĩa nếu lấy từ trang Release chính thức.
 
 ## Sai lệch đã được chấp nhận: RAM
