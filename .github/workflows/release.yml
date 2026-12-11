@@ -46,6 +46,52 @@ jobs:
           $testOutput | Where-Object { $_ -match '(Passed!|Failed!)\s+-\s+Failed:' } | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) { exit $code }
 
+      - name: Annotate failed tests
+        if: failure()
+        shell: pwsh
+        run: |
+          # Turn failed tests from the TRX file(s) into ::error annotations so failures are readable on the
+          # public run page without signing in (raw logs need a GitHub login). Workflow-command escaping:
+          # data: % -> %25, CR -> %0D, LF -> %0A; the title is a property, so also : -> %3A and , -> %2C.
+          function Format-CommandData([string]$s) { $s.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A') }
+          function Format-CommandProperty([string]$s) { (Format-CommandData $s).Replace(':', '%3A').Replace(',', '%2C') }
+          function Format-OneLine([string]$s, [int]$maxLines) {
+            $parts = @($s -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -First $maxLines)
+            $parts -join ' | '
+          }
+          $trx = @(Get-ChildItem -Path . -Recurse -File -Filter '*.trx' | Where-Object { $_.FullName -match '[\\/]TestResults[\\/]' })
+          if ($trx.Count -eq 0) { Write-Host 'No TRX files found (the build or test host may have failed before any test ran).'; exit 0 }
+          $runs = @($trx | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Xml = [xml](Get-Content -LiteralPath $_.FullName -Raw) } })
+          $failed = @(foreach ($run in $runs) {
+            $run.Xml.TestRun.Results.UnitTestResult | Where-Object { $_ -and $_.outcome -eq 'Failed' }
+          })
+          Write-Host "$($failed.Count) failed test(s) in $($trx.Count) TRX file(s)."
+          if ($failed.Count -eq 0) {
+            # The job failed but no test did: usually a test host crash or an aborted run.
+            $outcomes = @(foreach ($run in $runs) {
+              $summary = $run.Xml.TestRun.ResultSummary
+              $info = Format-OneLine ([string](@($summary.RunInfos.RunInfo) | Select-Object -First 1).Text) 2
+              "$($run.Name): outcome=$([string]$summary.outcome)" + $(if ($info) { " ($info)" } else { '' })
+            }) -join '; '
+            if ($outcomes.Length -gt 600) { $outcomes = $outcomes.Substring(0, 600) + '...' }
+            Write-Host "::error title=No failed test in TRX::$(Format-CommandData "The job failed but no test result failed (test host crash or aborted run?). $outcomes")"
+            exit 0
+          }
+          $max = 10 # GitHub keeps at most 10 error annotations per step: 9 tests + 1 summary when there are more
+          $shown = if ($failed.Count -gt $max) { $max - 1 } else { $max }
+          foreach ($r in ($failed | Select-Object -First $shown)) {
+            $where = @([string]$r.Output.ErrorInfo.StackTrace -split '\r?\n' | ForEach-Object { $_.Trim() } |
+              Where-Object { $_ -match ':line \d+' } | Select-Object -First 1)
+            $text = (@(Format-OneLine ([string]$r.Output.ErrorInfo.Message) 4) + @($where) | Where-Object { $_ }) -join ' | '
+            if (-not $text) { $text = 'Test failed (no message in the TRX).' }
+            if ($text.Length -gt 600) { $text = $text.Substring(0, 600) + '...' }
+            Write-Host "::error title=$(Format-CommandProperty $r.testName)::$(Format-CommandData $text)"
+          }
+          if ($failed.Count -gt $shown) {
+            Write-Host "::error title=More failed tests::$($failed.Count - $shown) more failed test(s) are not annotated; see the log of this step and the test-results artifact."
+            $failed | Select-Object -Skip $shown | ForEach-Object { Write-Host "Also failed: $(Format-CommandData $_.testName)" }
+          }
+
       - name: Vulnerable packages check
         shell: pwsh
         run: |
@@ -55,6 +101,13 @@ jobs:
             Write-Host '::error::Vulnerable packages found (see output above).'
             exit 1
           }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-results
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
 
   release:
     needs: test

@@ -103,19 +103,105 @@ public class CollectorRunnerTests
         Assert.Equal("KhaiUSAGE: error", line);
     }
 
+    // The production lock wait (2 s) is a per-invocation budget, not a guarantee that 40 queued writers, each
+    // flushing to disk, all get through: on a loaded CI disk the last ones time out, are (correctly) dropped, and
+    // the highest value never lands. This test is about serialisation and the merge rule, so it waits generously;
+    // the timeout path itself is covered by LockNotAcquired_ReturnsError_AndWritesNothing.
+    private static readonly TimeSpan GenerousLockTimeout = TimeSpan.FromMinutes(2);
+
     [Fact]
     public async Task ConcurrentCollectors_LeaveValidSnapshot_WithHighestUsageOfSameWindow()
     {
         using var dir = new TempDir();
         var values = Enumerable.Range(1, 40).ToArray();
 
-        await Task.WhenAll(values.Select(v => Task.Run(() =>
-            CollectorRunner.Run(Bytes(Full(fiveHourUsed: v, sevenDayUsed: v)), dir.Path, Now.AddMilliseconds(v)))));
+        var lines = await Task.WhenAll(values.Select(v => Task.Run(() =>
+            CollectorRunner.Run(Bytes(Full(fiveHourUsed: v, sevenDayUsed: v)), dir.Path, Now.AddMilliseconds(v),
+                GenerousLockTimeout))));
 
+        Assert.DoesNotContain(CollectorRunner.ErrorLine, lines);
         var snapshot = new SnapshotStore(dir.Path).TryRead();
         Assert.NotNull(snapshot);
         Assert.Equal(40, snapshot.FiveHour!.UsedPercentage);
         Assert.Equal(40, snapshot.SevenDay!.UsedPercentage);
         Assert.Equal([SnapshotStore.FileName], Directory.GetFiles(dir.Path).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData(10)] // must not replace the unreadable 30 with a lower value
+    [InlineData(50)] // nothing is merged against "no snapshot" while one exists, even upwards
+    public void ExistingSnapshotUnreadable_ForWholeRun_ReturnsError_AndWritesNothing(double incoming)
+    {
+        using var dir = new TempDir();
+        CollectorRunner.Run(Bytes(Full(fiveHourUsed: 30, sevenDayUsed: 30)), dir.Path, Now);
+        var path = new SnapshotStore(dir.Path).FilePath;
+        var before = File.ReadAllBytes(path);
+
+        string line;
+        // Like an AV scanner or backup tool: no read sharing, but delete sharing, so a replace could still succeed.
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Write | FileShare.Delete))
+        {
+            line = CollectorRunner.Run(Bytes(Full(fiveHourUsed: incoming, sevenDayUsed: incoming)), dir.Path,
+                Now.AddMinutes(1), GenerousLockTimeout);
+        }
+
+        Assert.Equal(CollectorRunner.ErrorLine, line);
+        Assert.Equal(before, File.ReadAllBytes(path));
+        Assert.Equal([SnapshotStore.FileName], Directory.GetFiles(dir.Path).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData(50)] // a higher value is dropped, not written without the lock
+    [InlineData(10)] // a lower value can never replace the stored one
+    public void LockNotAcquired_ReturnsError_AndWritesNothing(double incoming)
+    {
+        using var dir = new TempDir();
+        CollectorRunner.Run(Bytes(Full(fiveHourUsed: 30, sevenDayUsed: 30)), dir.Path, Now);
+        var store = new SnapshotStore(dir.Path);
+        var before = File.ReadAllText(store.FilePath);
+
+        using var holding = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        Exception? holderError = null;
+        var holder = new Thread(() =>
+        {
+            // An exception escaping a raw Thread would crash the test host: record it and assert on it instead.
+            try
+            {
+                store.Update(_ =>
+                {
+                    holding.Set();
+                    release.Wait();
+                    return null; // write nothing
+                }, TimeSpan.FromSeconds(30));
+            }
+            catch (Exception e)
+            {
+                holderError = e;
+            }
+            finally
+            {
+                holding.Set(); // never leave the test waiting if Update failed before calling merge
+            }
+        });
+        holder.Start();
+        try
+        {
+            Assert.True(holding.Wait(TimeSpan.FromSeconds(30)));
+            Assert.Null(holderError);
+
+            var line = CollectorRunner.Run(Bytes(Full(fiveHourUsed: incoming, sevenDayUsed: incoming)), dir.Path,
+                Now.AddMinutes(1), TimeSpan.FromMilliseconds(100));
+
+            Assert.Equal(CollectorRunner.ErrorLine, line);
+            Assert.Equal(before, File.ReadAllText(store.FilePath));
+            Assert.Equal([SnapshotStore.FileName], Directory.GetFiles(dir.Path).Select(Path.GetFileName));
+        }
+        finally
+        {
+            release.Set();
+            holder.Join();
+        }
+        Assert.Null(holderError); // releasing the lock must not have failed either
     }
 }

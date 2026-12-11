@@ -9,7 +9,14 @@ internal static class CollectorRunner
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>Process one StatusLine payload. Returns the single line to print. Never throws.</summary>
-    public static string Run(ReadOnlySpan<byte> input, string dataDirectory, DateTimeOffset nowUtc)
+    public static string Run(ReadOnlySpan<byte> input, string dataDirectory, DateTimeOffset nowUtc) =>
+        Run(input, dataDirectory, nowUtc, LockTimeout);
+
+    /// <summary>
+    /// As <see cref="Run(ReadOnlySpan{byte}, string, DateTimeOffset)"/> with an explicit wait for the snapshot lock.
+    /// If the lock is not acquired in time nothing is written and <see cref="ErrorLine"/> is returned.
+    /// </summary>
+    internal static string Run(ReadOnlySpan<byte> input, string dataDirectory, DateTimeOffset nowUtc, TimeSpan lockTimeout)
     {
         try
         {
@@ -19,7 +26,7 @@ internal static class CollectorRunner
 
             var store = new SnapshotStore(dataDirectory);
             var onDisk = parsed.Status == ParseStatus.Ok
-                ? store.Update(existing => SnapshotMerger.Merge(existing, parsed, nowUtc), LockTimeout)
+                ? store.Update(existing => SnapshotMerger.Merge(existing, parsed, nowUtc), lockTimeout)
                 : store.TryRead();
 
             return Format(onDisk);

@@ -165,4 +165,93 @@ public class SnapshotStoreTests
 
         Assert.Equal(Sample, seen);
     }
+
+    [Fact]
+    public void Update_ExistingBrieflyUnreadable_RetriesAndMergesWithIt()
+    {
+        using var dir = new TempDir();
+        new SnapshotStore(dir.Path).Write(Sample); // 5h 38.5, 7d 76
+        // No read sharing (like an AV scanner) but delete sharing: without the retry a replace would go through.
+        var holder = new FileStream(Path.Combine(dir.Path, SnapshotStore.FileName), FileMode.Open, FileAccess.Read,
+            FileShare.Write | FileShare.Delete);
+        var waits = new List<int>();
+        var store = new SnapshotStore(dir.Path, ms =>
+        {
+            waits.Add(ms);
+            holder.Dispose(); // the lock goes away during the retry window
+        });
+        var incoming = StatusLineParser.Parse(Bytes(Full(fiveHourUsed: 20, sevenDayUsed: 80)), Now.AddMinutes(1));
+        UsageSnapshot? seen = null;
+
+        try
+        {
+            var onDisk = store.Update(existing =>
+            {
+                seen = existing;
+                return SnapshotMerger.Merge(existing, incoming, Now.AddMinutes(1));
+            }, TimeSpan.FromSeconds(30));
+
+            Assert.Single(waits);
+            Assert.Equal(Sample, seen);
+            Assert.Equal(38.5, onDisk!.FiveHour!.UsedPercentage); // lower incoming 20 did not win
+            Assert.Equal(80, onDisk.SevenDay!.UsedPercentage);
+            Assert.Equal(onDisk, store.TryRead());
+        }
+        finally
+        {
+            holder.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Update_ExistingUnreadable_GivesUpAfterRetries_WritesNothing()
+    {
+        using var dir = new TempDir();
+        var store0 = new SnapshotStore(dir.Path);
+        store0.Write(Sample);
+        var before = File.ReadAllBytes(store0.FilePath);
+        var waits = new List<int>();
+        var store = new SnapshotStore(dir.Path, waits.Add);
+        var mergeCalled = false;
+
+        using (new FileStream(store.FilePath, FileMode.Open, FileAccess.Read, FileShare.Write | FileShare.Delete))
+        {
+            Assert.ThrowsAny<IOException>(() =>
+                store.Update(_ => { mergeCalled = true; return Sample with { UpdatedAtUtc = Now.AddHours(1) }; },
+                    TimeSpan.FromSeconds(30)));
+        }
+
+        Assert.False(mergeCalled);
+        Assert.Equal([50, 100, 200, 400], waits);
+        Assert.Equal(before, File.ReadAllBytes(store.FilePath));
+    }
+
+    [Theory]
+    [InlineData("{ half")]
+    [InlineData("{\"schemaVersion\":2,\"source\":\"claude-code-statusline\",\"updatedAtUtc\":\"2026-12-09T00:00:00+00:00\"}")]
+    public void Update_CorruptOrUnknownFile_MergesFromNothing_AndHealsIt(string content)
+    {
+        using var dir = new TempDir();
+        var store = new SnapshotStore(dir.Path, _ => throw new InvalidOperationException("no retry expected"));
+        File.WriteAllText(store.FilePath, content);
+        UsageSnapshot? seen = Sample;
+
+        store.Update(existing => { seen = existing; return Sample; }, TimeSpan.FromSeconds(30));
+
+        Assert.Null(seen);
+        Assert.Equal(Sample, store.TryRead());
+    }
+
+    [Fact]
+    public void Update_MissingDirectory_MergesFromNothing()
+    {
+        using var dir = new TempDir();
+        var store = new SnapshotStore(Path.Combine(dir.Path, "not-yet"), _ => throw new InvalidOperationException("no retry expected"));
+        UsageSnapshot? seen = Sample;
+
+        store.Update(existing => { seen = existing; return Sample; }, TimeSpan.FromSeconds(30));
+
+        Assert.Null(seen);
+        Assert.Equal(Sample, store.TryRead());
+    }
 }
